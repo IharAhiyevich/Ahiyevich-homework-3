@@ -1,0 +1,18 @@
+@startuml
+' C4, уровень 3: Edge-функция health. Показывает, что бот работает на Supabase.
+' Без секретов, без config и без обращений к внешним сервисам.
+!pragma layout smetana
+!include <C4/C4_Component>
+
+title Компоненты health - GET /functions/v1/health
+
+Person_Ext(checker, "Проверяющий", "Открывает https://<project-id>.supabase.co/functions/v1/health")
+
+Container_Boundary(health, "Edge-функция health - Deno, Supabase Edge Runtime") {
+    Component(health_fn, "health", "Deno.serve (supabase/functions/health/index.ts)", "GET|HEAD → 200 {status: ok}; другие методы → 405")
+}
+
+Rel(checker, health_fn, "GET /functions/v1/health", "HTTPS")
+
+SHOW_LEGEND()
+@enduml

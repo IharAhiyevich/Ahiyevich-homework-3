@@ -1,0 +1,44 @@
+@startuml
+' C4, уровень 3: компоненты Edge-функции telegram-webhook и общего кода supabase/src, которые участвуют в одном сценарии.
+' Стрелка use case → presenter - документированное временное исключение application → presentation (AGENTS.md).
+!pragma layout smetana
+!include <C4/C4_Component>
+
+title Компоненты telegram-webhook - сценарий /convert (конвертация валют)
+
+AddRelTag("exception", $lineStyle = DashedLine(), $textColor="#b45309", $lineColor="#b45309", $legendText="временное исключение application → presentation")
+
+System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
+
+Container_Boundary(telegram_webhook, "Edge-функция telegram-webhook - Deno, Supabase Edge Runtime") {
+    Component(webhook_fn, "telegram-webhook", "Deno.serve (supabase/functions/telegram-webhook/index.ts)", "Разбор HTTP: проверяет X-Telegram-Bot-Api-Secret-Token (иначе 401), пропускает update без message, маппит message → {chatId, text, firstName}, всегда 200")
+    Boundary(presentation, "presentation", "Layer") {
+        Component(message_router, "telegramMessageRouter", "TS-объект (supabase/src/presentation/telegram-message-router.ts)", "Синтаксис команд: первое слово (регистр, @имя_бота, пробелы), аргументы → типизированный вход use case")
+        Component(presenter, "convertCurrencyPresenter", "TS-объект (supabase/src/presentation/convert-currency-presenter.ts)", "present(result): status → строка, форматирование чисел, подсказка формата")
+    }
+    Boundary(application, "application", "Layer") {
+        Component(use_case, "convertCurrencyUseCase", "TS-объект (supabase/src/application/convert-currency-use-case.ts)", "execute({chatId, amount, from, to}): сумма > 0, коды - три буквы; converted = amount × rate; result {status: ok | invalid-request | unknown-currency | unavailable}")
+    }
+    Boundary(adapters, "adapters", "Layer") {
+        Component(frankfurter_client, "frankfurterApiClient", "fetch (supabase/src/adapters/frankfurter-api-client.ts)", "getRate(from, to) → ok | unknown-currency | unavailable; таймаут 5 с")
+        Component(telegram_client, "telegramApiClient", "fetch (supabase/src/adapters/telegram-api-client.ts)", "sendMessage(chatId, text) → {status}")
+    }
+    Component(config, "config", "TS-модуль (supabase/src/config.ts)", "Единственное место, где читается Deno.env: секреты Supabase в облаке, .env и .env.local локально")
+}
+
+System_Ext(frankfurter, "Frankfurter API", "api.frankfurter.dev")
+Rel(message_router, use_case, "/convert 12,5 eur rub → execute({chatId, amount: 12.5, from, to})")
+Rel(use_case, frankfurter_client, "getRate(from, to)")
+Rel(use_case, presenter, "present(result) → строка", $tags="exception")
+Rel(use_case, telegram_client, "sendMessage(chatId, text)")
+Rel(frankfurter_client, frankfurter, "GET /v2/rate/{из}/{в}", "HTTPS, JSON")
+Rel(frankfurter_client, config, "FRANKFURTER_API_BASE_URL")
+
+Rel(telegram, webhook_fn, "POST /functions/v1/telegram-webhook", "HTTPS, JSON")
+Rel(webhook_fn, message_router, "route({chatId, text, firstName})")
+Rel(webhook_fn, config, "WEBHOOK_SECRET")
+Rel(telegram_client, config, "TELEGRAM_TOKEN")
+Rel(telegram_client, telegram, "sendMessage", "HTTPS, JSON")
+
+SHOW_LEGEND()
+@enduml

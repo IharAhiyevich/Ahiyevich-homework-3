@@ -1,0 +1,31 @@
+@startuml
+' C4, уровень 1: системный контекст. Бот - одна «коробка», вокруг - люди и внешние системы.
+' Раскладка smetana встроена в PlantUML, Graphviz ставить не нужно.
+!pragma layout smetana
+!include <C4/C4_Context>
+
+title home_bot - системный контекст (C4, уровень 1)
+
+Person(user, "Пользователь Telegram", "Пишет боту команды: /start, /convert, /weather, /joke, /dog, /fact")
+
+System(bot, "home_bot", "Telegram-бот на Supabase Edge Functions: конвертация валют, погода, шутки, фото собак, факты; на остальное - список команд")
+
+System_Ext(telegram, "Telegram", "Мессенджер и Telegram Bot API: доставляет сообщения боту, отправляет его ответы и фото")
+System_Ext(frankfurter, "Frankfurter", "Бесплатный сервис курсов валют")
+System_Ext(openMeteo, "Open-Meteo", "Бесплатный сервис геокодинга и текущей погоды")
+System_Ext(jokeApi, "JokeAPI", "Бесплатный сервис случайных шуток")
+System_Ext(dogApi, "Dog CEO", "Бесплатный сервис случайных фото собак")
+System_Ext(factApi, "Useless Facts", "Бесплатный сервис случайных фактов")
+
+Rel(user, telegram, "Отправляет команду / читает ответ, смотрит фото")
+Rel(telegram, bot, "Пересылает входящее сообщение", "Webhook")
+Rel(bot, telegram, "Регистрирует webhook, отправляет текст и фото", "HTTPS")
+
+Rel(bot, frankfurter, "Запрашивает курс одной валюты к другой", "HTTPS")
+Rel(bot, openMeteo, "Ищет город и запрашивает текущую погоду", "HTTPS")
+Rel(bot, jokeApi, "Запрашивает безопасную шутку из категории", "HTTPS")
+Rel(bot, dogApi, "Запрашивает адрес случайного фото или фото породы", "HTTPS")
+Rel(bot, factApi, "Запрашивает случайный факт на английском", "HTTPS")
+
+SHOW_LEGEND()
+@enduml

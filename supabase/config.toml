@@ -1,0 +1,47 @@
+# Supabase CLI configuration: the local stack (supabase start / functions serve) and the functions deployed to the cloud.
+# Reference: https://supabase.com/docs/guides/local-development/cli/config
+project_id = "home-bot"
+
+[api]
+enabled = true
+# Local API gateway: the functions are served at http://127.0.0.1:54321/functions/v1/<name>; the tunnel points here
+port = 54321
+
+[db]
+# The database container always starts with the stack; the bot does not use it
+port = 54322
+major_version = 17
+
+# The bot needs only the API gateway and the Edge Runtime. The rest of the stack is switched off here
+# and, for the containers that have no switch, excluded in `deno task dev:stack:start` (supabase start -x ...).
+[studio]
+enabled = false
+
+[realtime]
+enabled = false
+
+[storage]
+enabled = false
+
+[auth]
+enabled = false
+
+[analytics]
+enabled = false
+
+[edge_runtime]
+enabled = true
+# per_worker: a changed file is picked up without restarting (hot reload)
+policy = "per_worker"
+deno_version = 2
+
+# Every function in supabase/functions is listed here. verify_jwt = false: Telegram and the health check
+# call the functions without a Supabase JWT. The same setting is used by `supabase functions deploy`.
+[functions.telegram-webhook]
+verify_jwt = false
+
+[functions.set-webhook]
+verify_jwt = false
+
+[functions.health]
+verify_jwt = false

@@ -1,0 +1,44 @@
+@startuml
+' C4, уровень 3: компоненты Edge-функции telegram-webhook и общего кода supabase/src, которые участвуют в одном сценарии.
+' Стрелка use case → presenter - документированное временное исключение application → presentation (AGENTS.md).
+!pragma layout smetana
+!include <C4/C4_Component>
+
+title Компоненты telegram-webhook - сценарий /dog [порода] (фото собаки), ТЗ 04 + 06
+
+AddRelTag("exception", $lineStyle = DashedLine(), $textColor="#b45309", $lineColor="#b45309", $legendText="временное исключение application → presentation")
+
+System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
+
+Container_Boundary(telegram_webhook, "Edge-функция telegram-webhook - Deno, Supabase Edge Runtime") {
+    Component(webhook_fn, "telegram-webhook", "Deno.serve (supabase/functions/telegram-webhook/index.ts)", "Разбор HTTP: проверяет X-Telegram-Bot-Api-Secret-Token (иначе 401), пропускает update без message, маппит message → {chatId, text, firstName}, всегда 200")
+    Boundary(presentation, "presentation", "Layer") {
+        Component(message_router, "telegramMessageRouter", "TS-объект (supabase/src/presentation/telegram-message-router.ts)", "Синтаксис команд: первое слово (регистр, @имя_бота, пробелы), аргументы → типизированный вход use case")
+        Component(presenter, "showDogPresenter", "TS-объект (supabase/src/presentation/show-dog-presenter.ts)", "present(result): ok → подпись «🐶 порода»; тексты ошибок invalid-request, breed-not-found, unavailable, photo-not-sent; подсказка формата")
+    }
+    Boundary(application, "application", "Layer") {
+        Component(use_case, "showDogUseCase", "TS-объект (supabase/src/application/show-dog-use-case.ts)", "execute({chatId, breed}): порода - до двух слов латиницей; решает, что ответ - фото с подписью (sendPhoto); при ошибке - текст")
+    }
+    Boundary(adapters, "adapters", "Layer") {
+        Component(dog_client, "dogApiClient", "fetch (supabase/src/adapters/dog-api-client.ts)", "getRandomImage({breed, subBreed}?) → ok {imageUrl, breed из адреса} | breed-not-found (404 Breed not found) | unavailable; таймаут 5 с")
+        Component(telegram_client, "telegramApiClient", "fetch (supabase/src/adapters/telegram-api-client.ts)", "sendPhoto(chatId, url, caption), sendMessage(chatId, text) → {status: ok | failed}")
+    }
+    Component(config, "config", "TS-модуль (supabase/src/config.ts)", "Единственное место, где читается Deno.env: секреты Supabase в облаке, .env и .env.local локально")
+}
+
+System_Ext(dog_api, "Dog CEO API", "dog.ceo/api")
+Rel(message_router, use_case, "/dog hound afghan → execute({chatId, breed: «hound afghan»})")
+Rel(use_case, dog_client, "getRandomImage({breed, subBreed})")
+Rel(use_case, telegram_client, "sendPhoto(chatId, imageUrl, caption); при ошибке sendMessage(chatId, text)")
+Rel(use_case, presenter, "present(result) → подпись или текст ошибки", $tags="exception")
+Rel(dog_client, dog_api, "GET /breeds/image/random, GET /breed/{порода}[/{подпорода}]/images/random", "HTTPS, JSON")
+Rel(dog_client, config, "DOG_API_BASE_URL")
+
+Rel(telegram, webhook_fn, "POST /functions/v1/telegram-webhook", "HTTPS, JSON")
+Rel(webhook_fn, message_router, "route({chatId, text, firstName})")
+Rel(webhook_fn, config, "WEBHOOK_SECRET")
+Rel(telegram_client, config, "TELEGRAM_TOKEN")
+Rel(telegram_client, telegram, "sendPhoto, sendMessage", "HTTPS, JSON")
+
+SHOW_LEGEND()
+@enduml

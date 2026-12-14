@@ -1,0 +1,44 @@
+@startuml
+' C4, уровень 3: компоненты Edge-функции telegram-webhook и общего кода supabase/src, которые участвуют в одном сценарии.
+' Стрелка use case → presenter - документированное временное исключение application → presentation (AGENTS.md).
+!pragma layout smetana
+!include <C4/C4_Component>
+
+title Компоненты telegram-webhook - сценарий /joke (шутка)
+
+AddRelTag("exception", $lineStyle = DashedLine(), $textColor="#b45309", $lineColor="#b45309", $legendText="временное исключение application → presentation")
+
+System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
+
+Container_Boundary(telegram_webhook, "Edge-функция telegram-webhook - Deno, Supabase Edge Runtime") {
+    Component(webhook_fn, "telegram-webhook", "Deno.serve (supabase/functions/telegram-webhook/index.ts)", "Разбор HTTP: проверяет X-Telegram-Bot-Api-Secret-Token (иначе 401), пропускает update без message, маппит message → {chatId, text, firstName}, всегда 200")
+    Boundary(presentation, "presentation", "Layer") {
+        Component(message_router, "telegramMessageRouter", "TS-объект (supabase/src/presentation/telegram-message-router.ts)", "Синтаксис команд: первое слово (регистр, @имя_бота, пробелы), аргументы → типизированный вход use case")
+        Component(presenter, "showJokePresenter", "TS-объект (supabase/src/presentation/show-joke-presenter.ts)", "present(result): single → «😄 текст», twopart → «😄 завязка, пустая строка, развязка»; тексты ошибок, подсказка формата; при category-not-found - список категорий")
+    }
+    Boundary(application, "application", "Layer") {
+        Component(use_case, "showJokeUseCase", "TS-объект (supabase/src/application/show-joke-use-case.ts)", "execute({chatId, category}): пусто → Any; несколько слов → invalid-request; не латинские буквы → category-not-found без запроса; result {status: ok | invalid-request | category-not-found (+ categories) | unavailable}")
+    }
+    Boundary(adapters, "adapters", "Layer") {
+        Component(joke_client, "jokeApiClient", "fetch (supabase/src/adapters/joke-api-client.ts)", "categories - категории с безопасными шутками; getRandomJoke(category) в safe-mode → ok {joke: single | twopart} | not-found (error: true, code 106) | unavailable; таймаут 5 с")
+        Component(telegram_client, "telegramApiClient", "fetch (supabase/src/adapters/telegram-api-client.ts)", "sendMessage(chatId, text) → {status}")
+    }
+    Component(config, "config", "TS-модуль (supabase/src/config.ts)", "Единственное место, где читается Deno.env: секреты Supabase в облаке, .env и .env.local локально")
+}
+
+System_Ext(joke_api, "JokeAPI", "v2.jokeapi.dev")
+Rel(message_router, use_case, "/joke programming → execute({chatId, category: «programming»})")
+Rel(use_case, joke_client, "getRandomJoke(category), categories")
+Rel(use_case, presenter, "present(result) → строка", $tags="exception")
+Rel(use_case, telegram_client, "sendMessage(chatId, text)")
+Rel(joke_client, joke_api, "GET /joke/{категория}?safe-mode", "HTTPS, JSON")
+Rel(joke_client, config, "JOKE_API_BASE_URL")
+
+Rel(telegram, webhook_fn, "POST /functions/v1/telegram-webhook", "HTTPS, JSON")
+Rel(webhook_fn, message_router, "route({chatId, text, firstName})")
+Rel(webhook_fn, config, "WEBHOOK_SECRET")
+Rel(telegram_client, config, "TELEGRAM_TOKEN")
+Rel(telegram_client, telegram, "sendMessage", "HTTPS, JSON")
+
+SHOW_LEGEND()
+@enduml

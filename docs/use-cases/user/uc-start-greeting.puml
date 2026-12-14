@@ -1,0 +1,21 @@
+@startuml
+title Сценарий - Знакомство с ботом (/start)
+
+actor "Пользователь" as user
+participant "Бот" as bot
+
+user -> bot : /start
+activate bot
+alt В профиле Telegram указано имя
+    bot --> user : "👋 Привет, Аня! Я умею конвертировать валюты, показывать погоду, шутить, присылать фото собак и интересные факты.\nПопробуй, например:\n/convert 100 USD EUR\n/weather Минск\n/joke programming\n/dog\n/fact"
+else Имени в профиле нет
+    bot --> user : "👋 Привет! Я умею конвертировать валюты, показывать погоду, шутить, присылать фото собак и интересные факты.\nПопробуй, например: …"
+end
+deactivate bot
+
+note over user, bot
+    Регистр команды не важен (/START = /start).
+    В группе: /start@имя_бота
+end note
+
+@enduml

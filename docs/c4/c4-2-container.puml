@@ -1,0 +1,43 @@
+@startuml
+' C4, уровень 2: контейнеры. Каждая Edge-функция Supabase - отдельный контейнер (своя точка входа и свой URL).
+' Функции telegram-webhook и set-webhook собираются из общего кода supabase/src (слои presentation → application → adapters).
+' Окружения (локальный стек в Docker и облачный проект Supabase) - на deployment-диаграммах.
+!pragma layout smetana
+!include <C4/C4_Container>
+
+title home_bot - контейнеры (C4, уровень 2)
+
+Person(user, "Пользователь Telegram", "Пишет боту команды")
+Person(developer, "Разработчик / проверяющий", "Регистрирует webhook, проверяет, что бот работает")
+
+System_Ext(telegram, "Telegram Bot API", "api.telegram.org: setWebhook, sendMessage, sendPhoto; присылает update на webhook")
+System_Ext(frankfurter, "Frankfurter API", "api.frankfurter.dev: курсы валют, без авторизации")
+System_Ext(openMeteo, "Open-Meteo API", "geocoding-api.open-meteo.com, api.open-meteo.com: без авторизации")
+System_Ext(jokeApi, "JokeAPI", "v2.jokeapi.dev: шутки, без авторизации")
+System_Ext(dogApi, "Dog CEO API", "dog.ceo/api: фото собак, без авторизации")
+System_Ext(factApi, "Useless Facts API", "uselessfacts.jsph.pl: факты, без авторизации")
+
+System_Boundary(home_bot, "home_bot - Supabase Edge Functions") {
+    Container(telegram_webhook, "telegram-webhook", "Edge-функция, Deno, TypeScript", "POST /functions/v1/telegram-webhook: проверяет секрет вебхука (иначе 401), разбирает команду, ходит во внешние API, отвечает через Telegram; всегда 200")
+    Container(set_webhook, "set-webhook", "Edge-функция, Deno, TypeScript", "GET|POST /functions/v1/set-webhook: регистрирует <PUBLIC_URL>/functions/v1/telegram-webhook вместе с WEBHOOK_SECRET; повторный вызов безопасен")
+    Container(health, "health", "Edge-функция, Deno, TypeScript", "GET /functions/v1/health → 200 {status: ok}; без секретов и внешних вызовов")
+    ContainerDb(secrets, "Секреты функций", "Supabase Secrets / .env локально", "TELEGRAM_TOKEN, WEBHOOK_SECRET, PUBLIC_URL")
+}
+
+Rel(user, telegram, "Отправляет команду / читает ответ")
+Rel(telegram, telegram_webhook, "POST update, заголовок X-Telegram-Bot-Api-Secret-Token", "HTTPS, JSON")
+Rel(telegram_webhook, telegram, "sendMessage, sendPhoto", "HTTPS, JSON")
+Rel(developer, set_webhook, "Вызывает после деплоя / смены адреса", "HTTPS")
+Rel(developer, health, "GET", "HTTPS")
+Rel(set_webhook, telegram, "setWebhook(url, secret_token)", "HTTPS, JSON")
+Rel(telegram_webhook, secrets, "TELEGRAM_TOKEN, WEBHOOK_SECRET", "Deno.env")
+Rel(set_webhook, secrets, "TELEGRAM_TOKEN, WEBHOOK_SECRET, PUBLIC_URL", "Deno.env")
+
+Rel(telegram_webhook, frankfurter, "GET /v2/rate/{из}/{в}", "HTTPS, JSON")
+Rel(telegram_webhook, openMeteo, "GET /v1/search, GET /v1/forecast", "HTTPS, JSON")
+Rel(telegram_webhook, jokeApi, "GET /joke/{категория}?safe-mode", "HTTPS, JSON")
+Rel(telegram_webhook, dogApi, "GET /breeds/image/random, /breed/{порода}/images/random", "HTTPS, JSON")
+Rel(telegram_webhook, factApi, "GET /api/v2/facts/random?language=en", "HTTPS, JSON")
+
+SHOW_LEGEND()
+@enduml

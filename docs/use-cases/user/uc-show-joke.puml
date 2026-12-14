@@ -1,0 +1,61 @@
+@startuml
+title Сценарий - Шутка (/joke [категория]), спецификация docs/specs/03-joke.md
+
+actor "Пользователь" as user
+participant "Бот" as bot
+participant "Сервис шуток\n(JokeAPI)" as jokeapi
+
+== Успех: шутка получена ==
+
+user -> bot : /joke или /joke programming
+activate bot
+bot -> jokeapi : случайная безопасная шутка\nиз категории (без категории - Any)
+jokeapi --> bot : шутка
+alt Шутка из одной части
+    bot --> user : "😄 <текст шутки>"
+else Шутка из двух частей
+    bot --> user : "😄 <завязка>\n\n<развязка>"
+end
+deactivate bot
+
+== Ошибка ввода: лишние слова (сервис не вызывается) ==
+
+user -> bot : /joke programming please
+activate bot
+bot --> user : "🤔 Не понял запрос."\n"Формат: /joke или /joke <категория>\nНапример: /joke programming"
+deactivate bot
+
+== Отказ: шуток в категории нет ==
+
+user -> bot : /joke foo
+activate bot
+bot -> jokeapi : шутка из категории foo
+jokeapi --> bot : ошибка: шутки не найдены\n(неизвестная категория или нет безопасных шуток)
+bot --> user : "❌ Не нашёл шуток в категории «foo»."\n"Формат: /joke или /joke <категория>\nНапример: /joke programming"\n"Категории: Any, Misc, Programming, Pun, Spooky, Christmas"
+deactivate bot
+
+== Отказ: сервис шуток недоступен ==
+
+user -> bot : /joke
+activate bot
+bot -> jokeapi : случайная шутка
+jokeapi --> bot : сеть, таймаут, HTTP не 2xx,\nлюбая другая ошибка или ответ не в ожидаемом формате
+bot --> user : "⚠️ Сервис шуток сейчас недоступен, попробуй позже."
+deactivate bot
+
+note right of bot
+    Категория - одно слово из латинских букв,
+    регистр не важен (programming = PROGRAMMING).
+    Слово не из букв (foo-bar, Pun,Spooky) -
+    «Не нашёл шуток», сервис не вызывается.
+    Список категорий в ответе - отступление от ТЗ 03
+    (решение дизайн-ревью, AGENTS.md).
+    Шутка - как есть, на английском, без перевода.
+end note
+
+note over user, bot
+    Регистр команды не важен (/Joke = /joke).
+    В группе: /joke@имя_бота PROGRAMMING
+end note
+
+@enduml

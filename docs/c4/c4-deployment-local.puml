@@ -1,0 +1,46 @@
+@startuml
+' Deployment, локально: минимальный стек Supabase в Docker, туннель Cloudflare и отдельный dev-бот.
+' Всё поднимает одна команда `deno task dev:start` (scripts/dev.ts).
+!pragma layout smetana
+!include <C4/C4_Deployment>
+
+title home_bot - развёртывание: локальная разработка (Docker)
+
+System_Ext(telegram, "Telegram Bot API", "api.telegram.org; dev-бот со своим токеном, основной бот не затрагивается")
+System_Ext(external_apis, "Публичные API", "Frankfurter, Open-Meteo, JokeAPI, Dog CEO, Useless Facts")
+
+Deployment_Node(cloudflare_edge, "Cloudflare Edge", "Cloudflare Quick Tunnel") {
+    Deployment_Node(public_hostname, "Публичный адрес туннеля", "HTTPS, https://<случайный>.trycloudflare.com; меняется при каждом запуске туннеля")
+}
+
+Deployment_Node(dev_mac, "Компьютер разработчика", "macOS / Linux, Deno 2, Supabase CLI, cloudflared") {
+    Deployment_Node(cloudflared, "cloudflared", "Фоновый процесс: cloudflared tunnel --url http://127.0.0.1:54321; pid и лог в supabase/.temp/dev")
+    Deployment_Node(docker, "Docker", "deno task dev:stack:start: supabase start -x <всё лишнее>") {
+        Deployment_Node(kong, "supabase_kong", "API Gateway, 127.0.0.1:54321")
+        Deployment_Node(edge_runtime, "supabase_edge_runtime", "deno task dev:functions: supabase functions serve, hot reload") {
+            Container(telegram_webhook, "telegram-webhook", "Edge-функция", "Тот же код, что в production")
+            Container(set_webhook, "set-webhook", "Edge-функция", "Регистрирует webhook dev-бота на адрес туннеля")
+            Container(health, "health", "Edge-функция", "200 {status: ok}")
+        }
+        Deployment_Node(db, "supabase_db", "Postgres; запускается всегда, бот его не использует")
+    }
+    Deployment_Node(env_files, ".env, .env.local", "В .gitignore; шаблон - .env.example", ".env: TELEGRAM_TOKEN и WEBHOOK_SECRET dev-бота; .env.local: PUBLIC_URL туннеля (пишет dev:start)")
+}
+
+Rel(telegram, public_hostname, "POST /functions/v1/telegram-webhook", "HTTPS")
+Rel(public_hostname, cloudflared, "Туннель", "QUIC / HTTP2")
+Rel(cloudflared, kong, "Проксирует запросы", "HTTP, 127.0.0.1:54321")
+Rel(kong, telegram_webhook, "/functions/v1/telegram-webhook")
+Rel(env_files, edge_runtime, "--env-file (склеенные .env и .env.local)")
+Rel(set_webhook, telegram, "setWebhook на адрес туннеля, если он изменился", "HTTPS, JSON")
+Rel(telegram_webhook, telegram, "sendMessage, sendPhoto", "HTTPS, JSON")
+Rel(telegram_webhook, external_apis, "Запросы адаптеров", "HTTPS, JSON")
+
+note bottom of env_files
+  Студия, Auth, Storage, Realtime, REST, Mailpit,
+  аналитика и пулер не запускаются: исключены в
+  dev:stack:start и выключены в supabase/config.toml.
+end note
+
+SHOW_LEGEND()
+@enduml

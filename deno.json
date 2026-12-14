@@ -1,0 +1,44 @@
+{
+  "tasks": {
+    "dev:start": {
+      "description": "One command for local development: starts the minimal Supabase stack, the tunnel, the functions with hot reload, and registers the dev bot webhook if the tunnel address changed. Ctrl+C stops the functions; the stack and the tunnel keep running until dev:stop",
+      "command": "deno run --allow-run --allow-read --allow-write --allow-env --allow-net scripts/dev.ts start"
+    },
+    "dev:stop": {
+      "description": "Stops the tunnel and the local Supabase stack",
+      "command": "deno run --allow-run --allow-read --allow-write --allow-env --allow-net scripts/dev.ts stop"
+    },
+    "dev:stack:start": {
+      "description": "Starts only the containers the bot needs: Postgres (always on) and the API gateway; the Edge Runtime is started by dev:functions, the rest of the stack is excluded",
+      "command": "supabase start -x gotrue,realtime,storage-api,imgproxy,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor"
+    },
+    "dev:stack:stop": {
+      "description": "Stops the local Supabase stack",
+      "command": "supabase stop"
+    },
+    "dev:tunnel": {
+      "description": "Starts a Cloudflare quick tunnel to the local API gateway (127.0.0.1:54321) in the background and writes its address to PUBLIC_URL in .env.local; reuses a running tunnel",
+      "command": "deno run --allow-run --allow-read --allow-write --allow-env --allow-net scripts/dev.ts tunnel"
+    },
+    "dev:functions": {
+      "description": "Serves the functions locally with hot reload, with variables from .env and .env.local",
+      "command": "deno run --allow-run --allow-read --allow-write --allow-env --allow-net scripts/dev.ts functions"
+    },
+    "dev:webhook": {
+      "description": "Registers the dev bot webhook on the tunnel address by calling the local set-webhook function (dev:functions must be running)",
+      "command": "deno run --allow-run --allow-read --allow-write --allow-env --allow-net scripts/dev.ts webhook"
+    },
+    "check": {
+      "description": "Type-checks the functions and checks the dependency rule between the layers (AGENTS.md)",
+      "command": "deno check supabase/functions/*/index.ts && deno run --allow-read scripts/check-layers.ts"
+    },
+    "deploy": {
+      "description": "Deploys all functions to the linked Supabase project (supabase link --project-ref <id> first); verify_jwt comes from supabase/config.toml",
+      "command": "supabase functions deploy"
+    }
+  },
+  "fmt": {
+    "indentWidth": 4,
+    "lineWidth": 120
+  }
+}

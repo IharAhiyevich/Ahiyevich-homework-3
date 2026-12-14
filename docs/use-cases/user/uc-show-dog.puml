@@ -1,0 +1,67 @@
+@startuml
+title Сценарий - Фото собаки (/dog [порода]), спецификации docs/specs/04-dog.md и 06-dog-breed.md
+
+actor "Пользователь" as user
+participant "Бот" as bot
+participant "Сервис фото\n(Dog CEO)" as dogceo
+participant "Telegram" as telegram
+
+== Успех: фото в чате ==
+
+user -> bot : /dog, /dog husky или /dog hound afghan
+activate bot
+bot -> dogceo : адрес случайного фото\n(любой собаки или указанной породы)
+dogceo --> bot : адрес картинки
+bot -> telegram : отправить фото по адресу\nс подписью «🐶 <порода>»
+telegram --> user : фото собаки - картинкой, не ссылкой;\nподпись, например «🐶 hound afghan»
+deactivate bot
+
+== Ошибка ввода (сервис не вызывается) ==
+
+user -> bot : /dog hound afghan please
+activate bot
+bot --> user : "🤔 Не понял запрос."\n"Формат: /dog или /dog <порода>\nНапример: /dog husky или /dog hound afghan\nПороды: https://dog.ceo/dog-api/breeds-list"
+deactivate bot
+
+== Отказ: порода не найдена ==
+
+user -> bot : /dog foo (или /dog пожалуйста - не латиница, без запроса к сервису)
+activate bot
+bot -> dogceo : фото породы foo
+dogceo --> bot : HTTP 404, Breed not found
+bot --> user : "❌ Не нашёл породу «foo»."\n"Формат: …"
+deactivate bot
+
+== Отказ: сервис фото недоступен ==
+
+user -> bot : /dog
+activate bot
+bot -> dogceo : адрес случайного фото
+dogceo --> bot : сеть, таймаут, HTTP не 2xx,\nstatus не success или нет адреса
+bot --> user : "⚠️ Сервис с фото собак сейчас недоступен, попробуй позже."
+deactivate bot
+
+== Отказ: Telegram не смог отправить фото ==
+
+user -> bot : /dog
+activate bot
+bot -> dogceo : адрес случайного фото
+dogceo --> bot : адрес картинки
+bot -> telegram : отправить фото по адресу
+telegram --> bot : ошибка (например, не скачалась картинка)
+bot --> user : "⚠️ Не получилось отправить фото, попробуй ещё раз."
+deactivate bot
+
+note right of bot
+    Порода и подпорода - слова латиницей,
+    как в Dog CEO, регистр не важен.
+    Порода в подписи берётся из адреса картинки
+    (.../breeds/hound-afghan/... → hound afghan).
+end note
+
+note over user, bot
+    Регистр команды не важен (/Dog = /dog).
+    В группе: /dog@имя_бота husky
+end note
+
+@enduml

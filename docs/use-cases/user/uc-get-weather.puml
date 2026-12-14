@@ -1,0 +1,34 @@
+@startuml
+title Сценарий - Погода в городе (/weather)
+
+actor "Пользователь" as user
+participant "Бот" as bot
+participant "Сервис погоды\n(Open-Meteo)" as openmeteo
+
+user -> bot : /weather <город>\nнапример /weather Минск
+activate bot
+alt Город не указан (/weather)
+    bot --> user : "🤔 Не указан город."\n"Формат: /weather <город>\nНапример: /weather Минск"
+else Город указан
+    bot -> openmeteo : координаты города, затем текущая погода
+    alt Город найден
+        openmeteo --> bot : город, страна, местное время,\nкод погоды, температура, ощущаемая, ветер, влажность
+        bot --> user : "🌤 Минск, Беларусь (2026-12-09 23:00)\nПасмурно, -0.6°C (ощущается как -4.8°C)\nВетер 11.2 км/ч, влажность 83%"
+    else Город не найден (/weather Nowhereville)
+        openmeteo --> bot : пустой результат геокодинга
+        bot --> user : "❌ Не нашёл город «Nowhereville»."\n"Формат: …"
+    else Сервис погоды недоступен
+        openmeteo --> bot : сеть, таймаут, другая ошибка
+        bot --> user : "⚠️ Сервис погоды сейчас недоступен, попробуй позже."
+    end
+end
+deactivate bot
+
+note right of bot
+    Город - весь текст после команды
+    (New York, Нижний Новгород).
+    Код погоды WMO бот переводит
+    в описание на русском.
+end note
+
+@enduml

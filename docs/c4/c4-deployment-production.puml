@@ -1,0 +1,46 @@
+@startuml
+' Deployment, production: облачный проект Supabase, функции задеплоены командой `deno task deploy`
+' (supabase functions deploy; verify_jwt = false берётся из supabase/config.toml).
+!pragma layout smetana
+!include <C4/C4_Deployment>
+
+title home_bot - развёртывание: production (Supabase)
+
+System_Ext(telegram, "Telegram Bot API", "api.telegram.org; основной бот")
+System_Ext(frankfurter, "Frankfurter API", "api.frankfurter.dev")
+System_Ext(openMeteo, "Open-Meteo API", "geocoding-api.open-meteo.com, api.open-meteo.com")
+System_Ext(jokeApi, "JokeAPI", "v2.jokeapi.dev")
+System_Ext(dogApi, "Dog CEO API", "dog.ceo/api")
+System_Ext(factApi, "Useless Facts API", "uselessfacts.jsph.pl")
+Person_Ext(developer, "Разработчик / проверяющий", "")
+
+Deployment_Node(supabase, "Supabase Cloud", "Проект <project-id>, регион eu-west-1") {
+    Deployment_Node(gateway, "API Gateway", "HTTPS, https://<project-id>.supabase.co/functions/v1/<функция>; verify_jwt = false - без JWT") {
+        Deployment_Node(edge_runtime, "Edge Runtime", "Deno; каждая функция - отдельный бандл со своей копией supabase/src") {
+            Container(telegram_webhook, "telegram-webhook", "Edge-функция", "Принимает update от Telegram, проверяет секрет, отвечает пользователю")
+            Container(set_webhook, "set-webhook", "Edge-функция", "Регистрирует webhook на PUBLIC_URL")
+            Container(health, "health", "Edge-функция", "200 {status: ok}")
+        }
+    }
+    Deployment_Node(secrets, "Edge Function Secrets", "supabase secrets set; в репозитории их нет", "TELEGRAM_TOKEN, WEBHOOK_SECRET (основной бот), PUBLIC_URL = https://<project-id>.supabase.co")
+}
+
+Rel(telegram, telegram_webhook, "POST /functions/v1/telegram-webhook", "HTTPS, JSON")
+Rel(developer, set_webhook, "Один раз после деплоя", "HTTPS")
+Rel(developer, health, "GET /functions/v1/health", "HTTPS")
+Rel(telegram_webhook, secrets, "Чтение (supabase/src/config.ts)", "Deno.env")
+Rel(set_webhook, telegram, "setWebhook на PUBLIC_URL", "HTTPS, JSON")
+Rel(telegram_webhook, telegram, "sendMessage, sendPhoto", "HTTPS, JSON")
+Rel(telegram_webhook, frankfurter, "GET /v2/rate/{из}/{в}", "HTTPS, JSON")
+Rel(telegram_webhook, openMeteo, "GET /v1/search, /v1/forecast", "HTTPS, JSON")
+Rel(telegram_webhook, jokeApi, "GET /joke/{категория}?safe-mode", "HTTPS, JSON")
+Rel(telegram_webhook, dogApi, "GET /breeds/image/random, /breed/{порода}/images/random", "HTTPS, JSON")
+Rel(telegram_webhook, factApi, "GET /api/v2/facts/random?language=en", "HTTPS, JSON")
+
+note bottom of secrets
+  После смены секретов уже запущенные функции
+  их не видят: нужен новый `deno task deploy`.
+end note
+
+SHOW_LEGEND()
+@enduml

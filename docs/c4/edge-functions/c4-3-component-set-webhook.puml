@@ -1,0 +1,26 @@
+@startuml
+' C4, уровень 3: Edge-функция set-webhook. Точка входа: без use case вызывает адаптер Telegram напрямую.
+!pragma layout smetana
+!include <C4/C4_Component>
+
+title Компоненты set-webhook - регистрация webhook в Telegram
+
+Person_Ext(developer, "Разработчик / dev:start", "Вызывает после деплоя или смены адреса туннеля")
+System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
+
+Container_Boundary(set_webhook, "Edge-функция set-webhook - Deno, Supabase Edge Runtime") {
+    Component(set_webhook_fn, "set-webhook", "Deno.serve (supabase/functions/set-webhook/index.ts)", "Без PUBLIC_URL → 500; иначе setWebhook(<PUBLIC_URL>/functions/v1/telegram-webhook) → 200 {ok, webhookUrl} или 502; токена и секрета в ответе нет")
+    Boundary(adapters, "adapters", "Layer") {
+        Component(telegram_client, "telegramApiClient", "fetch (supabase/src/adapters/telegram-api-client.ts)", "setWebhook(url) → ответ Telegram {ok, description}; secret_token = WEBHOOK_SECRET; таймаут 10 с")
+    }
+    Component(config, "config", "TS-модуль (supabase/src/config.ts)", "Единственное место, где читается Deno.env")
+}
+
+Rel(developer, set_webhook_fn, "GET|POST /functions/v1/set-webhook", "HTTPS")
+Rel(set_webhook_fn, config, "PUBLIC_URL")
+Rel(set_webhook_fn, telegram_client, "setWebhook(webhookUrl)")
+Rel(telegram_client, config, "TELEGRAM_TOKEN, WEBHOOK_SECRET")
+Rel(telegram_client, telegram, "POST /bot<token>/setWebhook {url, secret_token}", "HTTPS, JSON")
+
+SHOW_LEGEND()
+@enduml

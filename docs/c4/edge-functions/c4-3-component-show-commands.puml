@@ -1,0 +1,39 @@
+@startuml
+' C4, уровень 3: компоненты Edge-функции telegram-webhook и общего кода supabase/src, которые участвуют в одном сценарии.
+' Стрелка use case → presenter - документированное временное исключение application → presentation (AGENTS.md).
+!pragma layout smetana
+!include <C4/C4_Component>
+
+title Компоненты telegram-webhook - сценарий ответ по умолчанию (непонятное сообщение)
+
+AddRelTag("exception", $lineStyle = DashedLine(), $textColor="#b45309", $lineColor="#b45309", $legendText="временное исключение application → presentation")
+
+System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
+
+Container_Boundary(telegram_webhook, "Edge-функция telegram-webhook - Deno, Supabase Edge Runtime") {
+    Component(webhook_fn, "telegram-webhook", "Deno.serve (supabase/functions/telegram-webhook/index.ts)", "Разбор HTTP: проверяет X-Telegram-Bot-Api-Secret-Token (иначе 401), пропускает update без message, маппит message → {chatId, text, firstName}, всегда 200")
+    Boundary(presentation, "presentation", "Layer") {
+        Component(message_router, "telegramMessageRouter", "TS-объект (supabase/src/presentation/telegram-message-router.ts)", "Синтаксис команд: первое слово (регистр, @имя_бота, пробелы), аргументы → типизированный вход use case")
+        Component(presenter, "showCommandsPresenter", "TS-объект (supabase/src/presentation/show-commands-presenter.ts)", "present() → «Рад буду помочь, выбери команду:» и список команд")
+    }
+    Boundary(application, "application", "Layer") {
+        Component(use_case, "showCommandsUseCase", "TS-объект (supabase/src/application/show-commands-use-case.ts)", "execute({chatId}): берёт текст у presenter'а и отправляет")
+    }
+    Boundary(adapters, "adapters", "Layer") {
+        Component(telegram_client, "telegramApiClient", "fetch (supabase/src/adapters/telegram-api-client.ts)", "sendMessage(chatId, text) → {status}")
+    }
+    Component(config, "config", "TS-модуль (supabase/src/config.ts)", "Единственное место, где читается Deno.env: секреты Supabase в облаке, .env и .env.local локально")
+}
+
+Rel(message_router, use_case, "текст, /foo, стикер, фото → execute({chatId})")
+Rel(use_case, presenter, "present() → строка", $tags="exception")
+Rel(use_case, telegram_client, "sendMessage(chatId, text)")
+
+Rel(telegram, webhook_fn, "POST /functions/v1/telegram-webhook", "HTTPS, JSON")
+Rel(webhook_fn, message_router, "route({chatId, text, firstName})")
+Rel(webhook_fn, config, "WEBHOOK_SECRET")
+Rel(telegram_client, config, "TELEGRAM_TOKEN")
+Rel(telegram_client, telegram, "sendMessage", "HTTPS, JSON")
+
+SHOW_LEGEND()
+@enduml

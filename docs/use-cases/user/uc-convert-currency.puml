@@ -1,0 +1,35 @@
+@startuml
+title Сценарий - Конвертация валют (/convert)
+
+actor "Пользователь" as user
+participant "Бот" as bot
+participant "Сервис курсов\n(Frankfurter)" as frankfurter
+
+user -> bot : /convert <сумма> <из валюты> <в валюту>\nнапример /convert 100 USD EUR
+activate bot
+alt Не хватает параметров или неверный формат\n(/convert, /convert abc USD EUR, /convert 100 USD)
+    bot --> user : "🤔 Не понял запрос."\n"Формат: /convert <сумма> <из валюты> <в валюту>\nНапример: /convert 100 USD EUR"
+else Запрос корректный
+    bot -> frankfurter : курс из валюты в валюту
+    alt Курс получен
+        frankfurter --> bot : дата и курс
+        bot --> user : "💱 100 USD = 92.048 EUR\nКурс на 2026-12-09: 1 USD = 0.92048 EUR"
+    else Валюта неизвестна (/convert 100 USD XXX)
+        frankfurter --> bot : HTTP 422, invalid currency
+        bot --> user : "❌ Не знаю такую валюту (XXX)."\n"Формат: …"
+    else Сервис курсов недоступен
+        frankfurter --> bot : сеть, таймаут, другая ошибка
+        bot --> user : "⚠️ Сервис курсов сейчас недоступен, попробуй позже."
+    end
+end
+deactivate bot
+
+note right of bot
+    Сумма - положительное число,
+    дробная часть через точку или запятую.
+    Коды валют - три буквы, регистр не важен.
+    Результат - не более 4 знаков после запятой,
+    разряды тысяч разделяются (1,127.5).
+end note
+
+@enduml

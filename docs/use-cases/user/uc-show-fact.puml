@@ -1,0 +1,36 @@
+@startuml
+title Сценарий - Случайный факт (/fact), спецификация docs/specs/05-fact.md
+
+actor "Пользователь" as user
+participant "Бот" as bot
+participant "Сервис фактов\n(Useless Facts)" as facts
+
+== Успех: факт получен ==
+
+user -> bot : /fact (слова после команды игнорируются)
+activate bot
+bot -> facts : случайный факт на английском
+facts --> bot : текст факта
+bot --> user : "🤓 <факт>"
+deactivate bot
+
+== Отказ: сервис фактов недоступен ==
+
+user -> bot : /fact
+activate bot
+bot -> facts : случайный факт на английском
+facts --> bot : сеть, таймаут, HTTP не 2xx,\nответ не JSON или нет поля text
+bot --> user : "⚠️ Сервис фактов сейчас недоступен, попробуй позже."
+deactivate bot
+
+note right of bot
+    Факт - как есть, на английском,
+    без перевода.
+end note
+
+note over user, bot
+    Регистр команды не важен (/Fact = /fact).
+    В группе: /fact@имя_бота
+end note
+
+@enduml

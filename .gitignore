@@ -1,0 +1,14 @@
+# Secrets and local settings (the template .env.example is committed)
+.env
+.env.local
+.env.*
+!.env.example
+supabase/functions/.env
+
+# IDE and tool settings
+.idea/
+.vscode/
+.claude/
+
+# macOS system files
+.DS_Store
