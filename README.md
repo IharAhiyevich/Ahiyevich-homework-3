@@ -16,7 +16,8 @@ Telegram-бот на Supabase Edge Functions (Deno, TypeScript). Команды:
 ## Документация
 
 - Правила архитектуры, слои, решения дизайн-ревью, платформа: [AGENTS.md](AGENTS.md).
-- Спецификации: [docs/specs/03-joke.md](docs/specs/03-joke.md), [docs/specs/04-dog.md](docs/specs/04-dog.md),
+- Спецификации: [docs/specs/02-weather.md](docs/specs/02-weather.md) (погода, источник — Open-Meteo),
+  [docs/specs/03-joke.md](docs/specs/03-joke.md), [docs/specs/04-dog.md](docs/specs/04-dog.md),
   [docs/specs/05-fact.md](docs/specs/05-fact.md) (задание со звёздочкой),
   [docs/specs/06-dog-breed.md](docs/specs/06-dog-breed.md) (своя доработка: `/dog <порода>` и подпись).
 - Use case диаграммы (успех и отказы): [docs/use-cases/user](docs/use-cases/user).
@@ -160,4 +161,5 @@ mkdir -p /tmp/fake-dog/breeds/image && printf '{"status":"success","message":"ht
 | `curl <base>/health` | `200`, `{"status":"ok"}` |
 | `curl -X POST <base>/telegram-webhook -d '{}'` (без секретного заголовка) | `401`, `{"message":"Unauthorized"}` |
 | `curl <base>/telegram-webhook` (GET) | `405`, `{"message":"Method Not Allowed"}` |
-| `curl <base>/set-webhook` | `200`, `{"ok":true,"webhookUrl":"<PUBLIC_URL>/functions/v1/telegram-webhook",...}`; повторный вызов — то же самое |
+| `curl <base>/set-webhook` | `200`, `{"ok":true,"webhookUrl":"<PUBLIC_URL>/functions/v1/telegram-webhook",...}`; повторный вызов — то же самое. `POST` работает так же |
+| `curl -X DELETE <base>/set-webhook` (любой метод, кроме GET и POST) | `405`, `{"message":"Method Not Allowed"}`; webhook не меняется |

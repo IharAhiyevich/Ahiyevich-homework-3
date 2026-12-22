@@ -9,7 +9,7 @@ Person_Ext(developer, "Разработчик / dev:start", "Вызывает п
 System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
 
 Container_Boundary(set_webhook, "Edge-функция set-webhook - Deno, Supabase Edge Runtime") {
-    Component(set_webhook_fn, "set-webhook", "Deno.serve (supabase/functions/set-webhook/index.ts)", "Без PUBLIC_URL → 500; иначе setWebhook(<PUBLIC_URL>/functions/v1/telegram-webhook) → 200 {ok, webhookUrl} или 502; токена и секрета в ответе нет")
+    Component(set_webhook_fn, "set-webhook", "Deno.serve (supabase/functions/set-webhook/index.ts)", "Только GET и POST, другие методы → 405; без PUBLIC_URL → 500; иначе setWebhook(<PUBLIC_URL>/functions/v1/telegram-webhook) → 200 {ok, webhookUrl} или 502; токена и секрета в ответе нет")
     Boundary(adapters, "adapters", "Layer") {
         Component(telegram_client, "telegramApiClient", "fetch (supabase/src/adapters/telegram-api-client.ts)", "setWebhook(url) → ответ Telegram {ok, description}; secret_token = WEBHOOK_SECRET; таймаут 10 с")
     }
