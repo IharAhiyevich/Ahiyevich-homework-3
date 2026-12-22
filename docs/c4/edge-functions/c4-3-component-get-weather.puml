@@ -9,19 +9,23 @@ title Компоненты telegram-webhook - сценарий /weather (пог�
 AddRelTag("exception", $lineStyle = DashedLine(), $textColor="#b45309", $lineColor="#b45309", $legendText="временное исключение application → presentation")
 
 System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
+ContainerDb(database, "База данных", "Supabase Postgres", "Таблица messages - журнал переписки")
 
 Container_Boundary(telegram_webhook, "Edge-функция telegram-webhook - Deno, Supabase Edge Runtime") {
-    Component(webhook_fn, "telegram-webhook", "Deno.serve (supabase/functions/telegram-webhook/index.ts)", "Разбор HTTP: проверяет X-Telegram-Bot-Api-Secret-Token (иначе 401), пропускает update без message, маппит message → {chatId, text, firstName}, всегда 200")
+    Component(webhook_fn, "telegram-webhook", "Deno.serve (supabase/functions/telegram-webhook/index.ts)", "Разбор HTTP: проверяет X-Telegram-Bot-Api-Secret-Token (иначе 401), пропускает update без message, маппит message → {chatId, messageId, sentAt, text, firstName, lastName, username}, всегда 200")
     Boundary(presentation, "presentation", "Layer") {
-        Component(message_router, "telegramMessageRouter", "TS-объект (supabase/src/presentation/telegram-message-router.ts)", "Синтаксис команд: первое слово (регистр, @имя_бота, пробелы), аргументы → типизированный вход use case")
+        Component(message_router, "telegramMessageRouter", "TS-объект (supabase/src/presentation/telegram-message-router.ts)", "Синтаксис команд: первое слово (регистр, @имя_бота, пробелы), аргументы → типизированный вход use case; до ответа передаёт сообщение в журнал")
         Component(presenter, "getWeatherPresenter", "TS-объект (supabase/src/presentation/get-weather-presenter.ts)", "present(result): status → строка, код погоды WMO → описание на русском, подсказка формата")
     }
     Boundary(application, "application", "Layer") {
+        Component(log_user_message, "logUserMessageUseCase", "TS-объект (supabase/src/application/log-user-message-use-case.ts)", "Сохраняет текстовое сообщение пользователя до ответа на него; сбой сохранения не мешает ответу")
+        Component(reply_sender, "replySender", "TS-объект (supabase/src/application/reply-sender.ts)", "Отправляет ответ и сохраняет его в журнал, если Telegram его принял; фото - как «[фото] адрес»")
         Component(use_case, "getWeatherUseCase", "TS-объект (supabase/src/application/get-weather-use-case.ts)", "execute({chatId, city}): город не пустой; result {status: ok | invalid-request | city-not-found | unavailable}")
     }
     Boundary(adapters, "adapters", "Layer") {
         Component(weather_client, "weatherApiClient", "fetch (supabase/src/adapters/weather-api-client.ts)", "getCurrentWeather(city): геокодинг + прогноз → ok | city-not-found | unavailable; таймаут 5 с")
-        Component(telegram_client, "telegramApiClient", "fetch (supabase/src/adapters/telegram-api-client.ts)", "sendMessage(chatId, text) → {status}")
+        Component(telegram_client, "telegramApiClient", "fetch (supabase/src/adapters/telegram-api-client.ts)", "sendMessage(chatId, text) → ok {messageId, sentAt} | failed")
+        Component(message_log, "messageLogClient", "supabase-js (supabase/src/adapters/message-log-client.ts)", "save(message): upsert в messages, повторное сообщение пропускается; ошибка - в лог и {status: failed}; таймаут 3 с")
     }
     Component(config, "config", "TS-модуль (supabase/src/config.ts)", "Единственное место, где читается Deno.env: секреты Supabase в облаке, .env и .env.local локально")
 }
@@ -30,12 +34,19 @@ System_Ext(open_meteo, "Open-Meteo API", "geocoding-api.open-meteo.com, api.open
 Rel(message_router, use_case, "/weather New York → execute({chatId, city: «New York»})")
 Rel(use_case, weather_client, "getCurrentWeather(city)")
 Rel(use_case, presenter, "present(result) → строка", $tags="exception")
-Rel(use_case, telegram_client, "sendMessage(chatId, text)")
+Rel(use_case, reply_sender, "sendText(chatId, text)")
+Rel(reply_sender, telegram_client, "sendMessage(chatId, text)")
 Rel(weather_client, open_meteo, "GET /v1/search, GET /v1/forecast", "HTTPS, JSON")
 Rel(weather_client, config, "GEOCODING_API_BASE_URL, FORECAST_API_BASE_URL")
 
+Rel(message_router, log_user_message, "execute(message) - до ответа")
+Rel(log_user_message, message_log, "save({role: user, ...})")
+Rel(reply_sender, message_log, "save({role: assistant, ...})")
+Rel(message_log, database, "INSERT ... ON CONFLICT DO NOTHING в messages", "PostgREST, HTTP")
+Rel(message_log, config, "SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY")
+
 Rel(telegram, webhook_fn, "POST /functions/v1/telegram-webhook", "HTTPS, JSON")
-Rel(webhook_fn, message_router, "route({chatId, text, firstName})")
+Rel(webhook_fn, message_router, "route({chatId, messageId, sentAt, text, firstName, lastName, username})")
 Rel(webhook_fn, config, "WEBHOOK_SECRET")
 Rel(telegram_client, config, "TELEGRAM_TOKEN")
 Rel(telegram_client, telegram, "sendMessage", "HTTPS, JSON")

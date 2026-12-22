@@ -8,11 +8,15 @@ enabled = true
 port = 54321
 
 [db]
-# The database container always starts with the stack; the bot does not use it
+# Message log of the bot (supabase/migrations)
 port = 54322
 major_version = 17
 
-# The bot needs only the API gateway and the Edge Runtime. The rest of the stack is switched off here
+# No seed data: a fresh database has only what the migrations create
+[db.seed]
+enabled = false
+
+# The project needs only Postgres, PostgREST (supabase-js works through it), the API gateway and the Edge Runtime. The rest of the stack is switched off here
 # and, for the containers that have no switch, excluded in `deno task dev:stack:start` (supabase start -x ...).
 [studio]
 enabled = false
@@ -35,8 +39,8 @@ enabled = true
 policy = "per_worker"
 deno_version = 2
 
-# Every function in supabase/functions is listed here. verify_jwt = false: Telegram and the health check
-# call the functions without a Supabase JWT. The same setting is used by `supabase functions deploy`.
+# Every function in supabase/functions is listed here. verify_jwt = false: Telegram, the health check
+# and the admin app call the functions without a Supabase JWT. The same setting is used by `supabase functions deploy`.
 [functions.telegram-webhook]
 verify_jwt = false
 
@@ -44,4 +48,10 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.health]
+verify_jwt = false
+
+[functions.get-dialogs]
+verify_jwt = false
+
+[functions.get-messages]
 verify_jwt = false

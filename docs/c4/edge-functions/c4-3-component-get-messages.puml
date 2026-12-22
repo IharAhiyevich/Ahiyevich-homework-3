@@ -1,0 +1,36 @@
+@startuml
+' C4, уровень 3: компоненты Edge-функции get-messages (API админки, контракт - docs/api/admin-api.md).
+!pragma layout smetana
+!include <C4/C4_Component>
+
+title Компоненты get-messages - страница сообщений
+
+Container_Ext(admin, "Админка", "React, репозиторий admin_front", "Браузер владельца бота")
+ContainerDb(database, "База данных", "Supabase Postgres", "Таблица messages")
+
+Container_Boundary(fn, "Edge-функция get-messages - Deno, Supabase Edge Runtime") {
+    Component(entry, "get-messages", "Deno.serve (supabase/functions/get-messages/index.ts)", "Разбирает chatId и page из адреса: строка → число, не число → NaN")
+    Boundary(presentation, "presentation", "Layer") {
+        Component(admin_http, "adminHttp", "TS-объект (supabase/src/presentation/admin-http.ts)", "Общие правила HTTP: CORS во всех ответах, OPTIONS → 204, не GET → 405, JSON, единый вид ошибок, непредвиденное → 500")
+        Component(presenter, "getMessagesPresenter", "TS-объект (supabase/src/presentation/get-messages-presenter.ts)", "Результат → 200 {messages, page, pageSize, total, totalPages}, 400 или 503; id - строками")
+    }
+    Boundary(application, "application", "Layer") {
+        Component(use_case, "getMessagesUseCase", "TS-объект (supabase/src/application/get-messages-use-case.ts)", "execute({chatId?, page?}): проверяет параметры, 5 сообщений на странице → ok | invalid-page | invalid-chat-id | unavailable")
+    }
+    Boundary(adapters, "adapters", "Layer") {
+        Component(message_log, "messageLogClient", "supabase-js (supabase/src/adapters/message-log-client.ts)", "getMessages({chatId?, offset, limit}) → ok {messages, total} | unavailable; таймаут 3 с")
+    }
+    Component(config, "config", "TS-модуль (supabase/src/config.ts)", "Единственное место, где читается Deno.env")
+}
+
+Rel(admin, entry, "GET /functions/v1/get-messages?chatId=&page=", "HTTPS, JSON")
+Rel(entry, admin_http, "handle(request, route)")
+Rel(entry, use_case, "execute({chatId, page})")
+Rel(entry, presenter, "present(result) → {status, body}")
+Rel(presenter, admin_http, "error(status, code, message)")
+Rel(use_case, message_log, "getMessages({chatId, offset, limit: 5})")
+Rel(message_log, database, "SELECT страницы (range) и общее количество (count: exact), от новых к старым", "PostgREST, HTTP")
+Rel(message_log, config, "SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY")
+
+SHOW_LEGEND()
+@enduml

@@ -1,0 +1,68 @@
+@startuml
+title Сценарий - Журнал переписки, спецификация docs/specs/05-message-log.md
+
+actor "Пользователь" as user
+participant "Telegram" as telegram
+participant "Бот" as bot
+database "Журнал" as log
+
+== Успех: сообщение и ответ сохранены ==
+
+user -> telegram : /start
+telegram -> bot : сообщение
+activate bot
+bot -> log : /start, автор user, имя, время отправки
+bot -> telegram : приветствие
+telegram --> bot : отправлено (номер и время)
+bot -> log : приветствие, автор assistant
+deactivate bot
+telegram --> user : приветствие
+
+== Ответ-фото ==
+
+user -> telegram : /dog
+telegram -> bot : сообщение
+activate bot
+bot -> log : /dog, автор user
+bot -> telegram : фото с подписью
+telegram --> bot : отправлено
+bot -> log : "[фото] <адрес картинки>", автор assistant
+deactivate bot
+
+== Повторная доставка того же сообщения ==
+
+telegram -> bot : то же сообщение ещё раз
+activate bot
+bot -> log : уже есть - остаётся одно, это не ошибка
+bot -> telegram : ответ
+bot -> log : новый ответ бота
+deactivate bot
+
+== Отказ: сохранить не удалось ==
+
+user -> telegram : /weather Минск
+telegram -> bot : сообщение
+activate bot
+bot -x log : база недоступна, ошибка - в лог функции
+bot -> telegram : погода, как обычно
+deactivate bot
+
+== Отказ: ответ не отправлен ==
+
+bot -x telegram : Telegram не принял ответ
+note right of bot : Такой ответ не сохраняется
+
+== Сообщение без текста ==
+
+user -> telegram : стикер или фото
+telegram -> bot : сообщение
+activate bot
+bot -> telegram : список команд
+deactivate bot
+note right of bot
+    Ни стикер, ни ответ на него в журнал
+    не попадают (AC-4). Изменённые сообщения
+    бот не обрабатывает и не сохраняет.
+end note
+
+@enduml

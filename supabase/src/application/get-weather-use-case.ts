@@ -1,5 +1,5 @@
-import {telegramApiClient} from "../adapters/telegram-api-client.ts";
 import {weatherApiClient} from "../adapters/weather-api-client.ts";
+import {replySender} from "./reply-sender.ts";
 // Temporary exception application → presentation: the use case takes its reply text from its presenter (AGENTS.md)
 import {type GetWeatherResult, getWeatherPresenter} from "../presentation/get-weather-presenter.ts";
 
@@ -7,7 +7,7 @@ export const getWeatherUseCase = {
     // city may consist of several words ("New York")
     async execute({chatId, city}: {chatId: number; city: string}): Promise<void> {
         const result = await this.getWeather({city});
-        await telegramApiClient.sendMessage(chatId, getWeatherPresenter.present(result));
+        await replySender.sendText(chatId, getWeatherPresenter.present(result));
     },
 
     async getWeather({city}: {city: string}): Promise<GetWeatherResult> {

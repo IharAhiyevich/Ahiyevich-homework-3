@@ -1,6 +1,7 @@
 import {config} from "../config.ts";
 
-export type SendResult = {status: "ok"} | {status: "failed"};
+// messageId and sentAt come from the message Telegram returns after sending it
+export type SendResult = {status: "ok"; messageId: number; sentAt: Date} | {status: "failed"};
 
 // Raw Telegram answer to setWebhook
 export type SetWebhookAnswer = {ok: boolean; result?: unknown; description?: string};
@@ -10,13 +11,13 @@ export const telegramApiClient = {
     baseUrl: `https://api.telegram.org/bot${config.TELEGRAM_TOKEN}`,
     timeoutMs: 10000,
 
-    // Returns {status: "ok"} | {status: "failed"}; never throws
+    // Returns {status: "ok", messageId, sentAt} | {status: "failed"}; never throws
     sendMessage(chatId: number, text: string): Promise<SendResult> {
         return this.call("sendMessage", {chat_id: chatId, text});
     },
 
     // Telegram downloads the photo from photoUrl itself, the user sees a picture, not a link.
-    // caption is optional. Returns {status: "ok"} | {status: "failed"} (e.g. Telegram could not download the picture);
+    // caption is optional. Returns {status: "ok", messageId, sentAt} | {status: "failed"} (e.g. Telegram could not download the picture);
     // never throws
     sendPhoto(chatId: number, photoUrl: string, caption?: string): Promise<SendResult> {
         return this.call("sendPhoto", {chat_id: chatId, photo: photoUrl, caption});
@@ -52,7 +53,8 @@ export const telegramApiClient = {
                 console.error(`Telegram ${method} failed:`, response.status, data.description);
                 return {status: "failed"};
             }
-            return {status: "ok"};
+            // Telegram gives the date in seconds
+            return {status: "ok", messageId: data.result.message_id, sentAt: new Date(data.result.date * 1000)};
         } catch (error) {
             console.error(`Telegram ${method} failed:`, errorName(error));
             return {status: "failed"};

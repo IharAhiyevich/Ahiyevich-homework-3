@@ -1,0 +1,36 @@
+@startuml
+' C4, уровень 3: компоненты Edge-функции get-dialogs (API админки, контракт - docs/api/admin-api.md).
+!pragma layout smetana
+!include <C4/C4_Component>
+
+title Компоненты get-dialogs - список диалогов
+
+Container_Ext(admin, "Админка", "React, репозиторий admin_front", "Браузер владельца бота")
+ContainerDb(database, "База данных", "Supabase Postgres", "Представление dialogs над таблицей messages")
+
+Container_Boundary(fn, "Edge-функция get-dialogs - Deno, Supabase Edge Runtime") {
+    Component(entry, "get-dialogs", "Deno.serve (supabase/functions/get-dialogs/index.ts)", "Вызывает use case и presenter")
+    Boundary(presentation, "presentation", "Layer") {
+        Component(admin_http, "adminHttp", "TS-объект (supabase/src/presentation/admin-http.ts)", "Общие правила HTTP: CORS во всех ответах, OPTIONS → 204, не GET → 405, JSON, единый вид ошибок, непредвиденное → 500")
+        Component(presenter, "getDialogsPresenter", "TS-объект (supabase/src/presentation/get-dialogs-presenter.ts)", "Результат → 200 {dialogs} или 503; id - строками, последнее сообщение - до 100 символов")
+    }
+    Boundary(application, "application", "Layer") {
+        Component(use_case, "getDialogsUseCase", "TS-объект (supabase/src/application/get-dialogs-use-case.ts)", "execute(): не больше 1000 самых свежих диалогов → ok {dialogs} | unavailable")
+    }
+    Boundary(adapters, "adapters", "Layer") {
+        Component(message_log, "messageLogClient", "supabase-js (supabase/src/adapters/message-log-client.ts)", "getDialogs({limit}) → ok {dialogs} | unavailable; таймаут 3 с")
+    }
+    Component(config, "config", "TS-модуль (supabase/src/config.ts)", "Единственное место, где читается Deno.env")
+}
+
+Rel(admin, entry, "GET /functions/v1/get-dialogs", "HTTPS, JSON")
+Rel(entry, admin_http, "handle(request, route)")
+Rel(entry, use_case, "execute()")
+Rel(entry, presenter, "present(result) → {status, body}")
+Rel(presenter, admin_http, "error(status, code, message)")
+Rel(use_case, message_log, "getDialogs({limit: 1000})")
+Rel(message_log, database, "SELECT из dialogs, свежие сверху", "PostgREST, HTTP")
+Rel(message_log, config, "SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY")
+
+SHOW_LEGEND()
+@enduml

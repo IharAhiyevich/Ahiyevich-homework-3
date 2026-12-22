@@ -24,6 +24,11 @@ export const config = {
     // The webhook is registered on <PUBLIC_URL>/functions/v1/telegram-webhook. Only set-webhook needs it.
     PUBLIC_URL: readOptional("PUBLIC_URL", ""),
 
+    // Database (message log). Supabase itself passes both values to every function, in the cloud and locally.
+    // Optional on purpose: without the database the bot still answers, only nothing is saved (spec 05, FR-3).
+    SUPABASE_URL: readOptional("SUPABASE_URL", ""),
+    SUPABASE_SERVICE_ROLE_KEY: readOptional("SUPABASE_SERVICE_ROLE_KEY", ""),
+
     // Base addresses of the public APIs (no keys needed). Override only to check how the bot
     // behaves when a service is unavailable, e.g. JOKE_API_BASE_URL=https://v2.jokeapi.dev/broken
     FRANKFURTER_API_BASE_URL: readOptional("FRANKFURTER_API_BASE_URL", "https://api.frankfurter.dev/v2"),

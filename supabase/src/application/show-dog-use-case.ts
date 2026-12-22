@@ -1,5 +1,5 @@
-import {telegramApiClient} from "../adapters/telegram-api-client.ts";
 import {dogApiClient} from "../adapters/dog-api-client.ts";
+import {replySender} from "./reply-sender.ts";
 // Temporary exception application → presentation: the use case takes its texts from its presenter (AGENTS.md)
 import {type ShowDogResult, showDogPresenter} from "../presentation/show-dog-presenter.ts";
 
@@ -14,14 +14,14 @@ export const showDogUseCase = {
         const result = await this.getDog({breed});
 
         if (result.status === "ok") {
-            const sent = await telegramApiClient.sendPhoto(chatId, result.imageUrl, showDogPresenter.present(result));
+            const sent = await replySender.sendPhoto(chatId, result.imageUrl, showDogPresenter.present(result));
             if (sent.status === "ok") return;
 
-            await telegramApiClient.sendMessage(chatId, showDogPresenter.present({status: "photo-not-sent"})!);
+            await replySender.sendText(chatId, showDogPresenter.present({status: "photo-not-sent"})!);
             return;
         }
 
-        await telegramApiClient.sendMessage(chatId, showDogPresenter.present(result)!);
+        await replySender.sendText(chatId, showDogPresenter.present(result)!);
     },
 
     async getDog({breed}: {breed: string}): Promise<ShowDogResult> {

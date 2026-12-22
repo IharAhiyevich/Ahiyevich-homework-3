@@ -5,12 +5,21 @@ import {getWeatherUseCase} from "../application/get-weather-use-case.ts";
 import {showJokeUseCase} from "../application/show-joke-use-case.ts";
 import {showDogUseCase} from "../application/show-dog-use-case.ts";
 import {showFactUseCase} from "../application/show-fact-use-case.ts";
+import {logUserMessageUseCase} from "../application/log-user-message-use-case.ts";
 
 // What the telegram-webhook function takes out of a Telegram update.
 // text is undefined for stickers, photos and other messages without text.
-export type IncomingMessage = {chatId: number; text?: string; firstName?: string};
+export type IncomingMessage = {
+    chatId: number;
+    messageId: number;
+    sentAt: Date;
+    text?: string;
+    firstName?: string;
+    lastName?: string;
+    username?: string;
+};
 
-type RouteInput = {chatId: number; args: string[]; firstName?: string};
+type RouteInput = {chatId: number; args: string[]; firstName?: string; hasText: boolean};
 
 // The only place that knows the text command syntax. It parses the message and calls a use case
 // with typed input; whether the input makes sense is decided by the use case.
@@ -30,16 +39,21 @@ const commandRoutes = new Map<string, (input: RouteInput) => Promise<void>>([
 ]);
 
 // Plain text, an unknown command (/foo), a sticker or a photo
-const fallbackRoute = ({chatId}: RouteInput) => showCommandsUseCase.execute({chatId});
+const fallbackRoute = ({chatId, hasText}: RouteInput) => showCommandsUseCase.execute({chatId, hasText});
 
 const AMOUNT_PATTERN = /^\d+(?:[.,]\d+)?$/;
 
 export const telegramMessageRouter = {
-    async route({chatId, text, firstName}: IncomingMessage): Promise<void> {
+    async route(message: IncomingMessage): Promise<void> {
+        const {chatId, text, firstName} = message;
+
+        // The message is saved before the reply (spec 05, FR-1.3); a failure to save does not stop the reply
+        await logUserMessageUseCase.execute(message);
+
         const {command, args} = parseCommand(text);
         const route = (command && commandRoutes.get(command)) || fallbackRoute;
 
-        await route({chatId, args, firstName});
+        await route({chatId, args, firstName, hasText: text !== undefined});
     },
 };
 

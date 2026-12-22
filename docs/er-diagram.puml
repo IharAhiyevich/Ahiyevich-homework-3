@@ -1,0 +1,52 @@
+@startuml
+' ER-диаграмма базы данных. Источник - supabase/migrations: новая миграция меняет и эту диаграмму.
+!pragma layout smetana
+hide circle
+skinparam linetype ortho
+
+title home_bot - схема базы данных (Supabase Postgres, схема public)
+
+entity "messages" as messages {
+    * id : bigint <<PK, identity>>
+    --
+    * chat_id : bigint <<UQ: chat_id + message_id>>
+    * message_id : bigint <<UQ: chat_id + message_id>>
+    * role : text <<CHECK: user | assistant>>
+    first_name : text
+    last_name : text
+    username : text
+    * text : text
+    * sent_at : timestamptz
+    * created_at : timestamptz <<default now()>>
+}
+
+entity "dialogs (VIEW)" as dialogs {
+    chat_id : bigint
+    last_message_id : bigint
+    last_role : text
+    last_text : text
+    last_sent_at : timestamptz
+    first_name : text
+    last_name : text
+    username : text
+}
+
+messages .. dialogs : "вычисляется из messages:\nодна строка на chat_id"
+
+note right of messages
+    Журнал переписки: сообщения пользователей и ответы бота.
+    chat_id - диалог в Telegram, message_id - номер сообщения в нём.
+    UNIQUE (chat_id, message_id) - повторная доставка не даёт дубля.
+    CHECK: у сообщения пользователя (role = user) есть first_name;
+    у ответов бота имени нет.
+    sent_at - когда отправлено (часы Telegram), created_at - когда сохранено.
+    Индексы: (chat_id, sent_at desc, id desc), (sent_at desc, id desc).
+    RLS включён без политик; доступ (select, insert) есть только у service_role.
+end note
+
+note bottom of dialogs
+    Представление, данных не хранит. last_* - последнее сообщение диалога,
+    имя - из последнего сообщения пользователя (NULL, если таких нет).
+end note
+
+@enduml

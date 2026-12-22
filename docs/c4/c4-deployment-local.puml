@@ -14,15 +14,23 @@ Deployment_Node(cloudflare_edge, "Cloudflare Edge", "Cloudflare Quick Tunnel") {
 }
 
 Deployment_Node(dev_mac, "Компьютер разработчика", "macOS / Linux, Deno 2, Supabase CLI, cloudflared") {
+    Deployment_Node(vite, "Vite dev server", "npm run dev в репозитории admin_front, http://localhost:5173") {
+        Container(admin, "Админка", "React", "VITE_API_URL = http://127.0.0.1:54321/functions/v1")
+    }
     Deployment_Node(cloudflared, "cloudflared", "Фоновый процесс: cloudflared tunnel --url http://127.0.0.1:54321; pid и лог в supabase/.temp/dev")
     Deployment_Node(docker, "Docker", "deno task dev:stack:start: supabase start -x <всё лишнее>") {
         Deployment_Node(kong, "supabase_kong", "API Gateway, 127.0.0.1:54321")
         Deployment_Node(edge_runtime, "supabase_edge_runtime", "deno task dev:functions: supabase functions serve, hot reload") {
             Container(telegram_webhook, "telegram-webhook", "Edge-функция", "Тот же код, что в production")
             Container(set_webhook, "set-webhook", "Edge-функция", "Регистрирует webhook dev-бота на адрес туннеля")
+            Container(get_dialogs, "get-dialogs", "Edge-функция", "API админки: список диалогов")
+            Container(get_messages, "get-messages", "Edge-функция", "API админки: страница сообщений")
             Container(health, "health", "Edge-функция", "200 {status: ok}")
         }
-        Deployment_Node(db, "supabase_db", "Postgres; запускается всегда, бот его не использует")
+        Deployment_Node(rest, "supabase_rest", "PostgREST: через него supabase-js работает с базой")
+        Deployment_Node(db, "supabase_db", "Postgres; схема - из supabase/migrations") {
+            ContainerDb(database, "База данных", "Postgres", "Таблица messages, представление dialogs")
+        }
     }
     Deployment_Node(env_files, ".env, .env.local", "В .gitignore; шаблон - .env.example", ".env: TELEGRAM_TOKEN и WEBHOOK_SECRET dev-бота; .env.local: PUBLIC_URL туннеля (пишет dev:start)")
 }
@@ -31,13 +39,20 @@ Rel(telegram, public_hostname, "POST /functions/v1/telegram-webhook", "HTTPS")
 Rel(public_hostname, cloudflared, "Туннель", "QUIC / HTTP2")
 Rel(cloudflared, kong, "Проксирует запросы", "HTTP, 127.0.0.1:54321")
 Rel(kong, telegram_webhook, "/functions/v1/telegram-webhook")
+Rel(admin, kong, "GET /functions/v1/get-dialogs, get-messages (из браузера)", "HTTP, JSON, CORS")
+Rel(kong, get_dialogs, "/functions/v1/get-dialogs")
+Rel(kong, get_messages, "/functions/v1/get-messages")
+Rel(telegram_webhook, rest, "Сохраняет сообщения (через kong)", "supabase-js")
+Rel(get_dialogs, rest, "Читает dialogs (через kong)", "supabase-js")
+Rel(get_messages, rest, "Читает messages (через kong)", "supabase-js")
+Rel(rest, database, "SQL")
 Rel(env_files, edge_runtime, "--env-file (склеенные .env и .env.local)")
 Rel(set_webhook, telegram, "setWebhook на адрес туннеля, если он изменился", "HTTPS, JSON")
 Rel(telegram_webhook, telegram, "sendMessage, sendPhoto", "HTTPS, JSON")
 Rel(telegram_webhook, external_apis, "Запросы адаптеров", "HTTPS, JSON")
 
 note bottom of env_files
-  Студия, Auth, Storage, Realtime, REST, Mailpit,
+  Студия, Auth, Storage, Realtime, Mailpit,
   аналитика и пулер не запускаются: исключены в
   dev:stack:start и выключены в supabase/config.toml.
 end note

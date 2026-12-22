@@ -9,28 +9,39 @@ title Компоненты telegram-webhook - сценарий /start (прив�
 AddRelTag("exception", $lineStyle = DashedLine(), $textColor="#b45309", $lineColor="#b45309", $legendText="временное исключение application → presentation")
 
 System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
+ContainerDb(database, "База данных", "Supabase Postgres", "Таблица messages - журнал переписки")
 
 Container_Boundary(telegram_webhook, "Edge-функция telegram-webhook - Deno, Supabase Edge Runtime") {
-    Component(webhook_fn, "telegram-webhook", "Deno.serve (supabase/functions/telegram-webhook/index.ts)", "Разбор HTTP: проверяет X-Telegram-Bot-Api-Secret-Token (иначе 401), пропускает update без message, маппит message → {chatId, text, firstName}, всегда 200")
+    Component(webhook_fn, "telegram-webhook", "Deno.serve (supabase/functions/telegram-webhook/index.ts)", "Разбор HTTP: проверяет X-Telegram-Bot-Api-Secret-Token (иначе 401), пропускает update без message, маппит message → {chatId, messageId, sentAt, text, firstName, lastName, username}, всегда 200")
     Boundary(presentation, "presentation", "Layer") {
-        Component(message_router, "telegramMessageRouter", "TS-объект (supabase/src/presentation/telegram-message-router.ts)", "Синтаксис команд: первое слово (регистр, @имя_бота, пробелы), аргументы → типизированный вход use case")
+        Component(message_router, "telegramMessageRouter", "TS-объект (supabase/src/presentation/telegram-message-router.ts)", "Синтаксис команд: первое слово (регистр, @имя_бота, пробелы), аргументы → типизированный вход use case; до ответа передаёт сообщение в журнал")
         Component(presenter, "startPresenter", "TS-объект (supabase/src/presentation/start-presenter.ts)", "present({firstName}) → текст приветствия с примерами всех команд")
     }
     Boundary(application, "application", "Layer") {
+        Component(log_user_message, "logUserMessageUseCase", "TS-объект (supabase/src/application/log-user-message-use-case.ts)", "Сохраняет текстовое сообщение пользователя до ответа на него; сбой сохранения не мешает ответу")
+        Component(reply_sender, "replySender", "TS-объект (supabase/src/application/reply-sender.ts)", "Отправляет ответ и сохраняет его в журнал, если Telegram его принял; фото - как «[фото] адрес»")
         Component(use_case, "startUseCase", "TS-объект (supabase/src/application/start-use-case.ts)", "execute({chatId, firstName}): берёт текст у presenter'а и отправляет")
     }
     Boundary(adapters, "adapters", "Layer") {
-        Component(telegram_client, "telegramApiClient", "fetch (supabase/src/adapters/telegram-api-client.ts)", "sendMessage(chatId, text) → {status}")
+        Component(telegram_client, "telegramApiClient", "fetch (supabase/src/adapters/telegram-api-client.ts)", "sendMessage(chatId, text) → ok {messageId, sentAt} | failed")
+        Component(message_log, "messageLogClient", "supabase-js (supabase/src/adapters/message-log-client.ts)", "save(message): upsert в messages, повторное сообщение пропускается; ошибка - в лог и {status: failed}; таймаут 3 с")
     }
     Component(config, "config", "TS-модуль (supabase/src/config.ts)", "Единственное место, где читается Deno.env: секреты Supabase в облаке, .env и .env.local локально")
 }
 
 Rel(message_router, use_case, "/start → execute({chatId, firstName})")
 Rel(use_case, presenter, "present({firstName}) → строка", $tags="exception")
-Rel(use_case, telegram_client, "sendMessage(chatId, text)")
+Rel(use_case, reply_sender, "sendText(chatId, text)")
+Rel(reply_sender, telegram_client, "sendMessage(chatId, text)")
+
+Rel(message_router, log_user_message, "execute(message) - до ответа")
+Rel(log_user_message, message_log, "save({role: user, ...})")
+Rel(reply_sender, message_log, "save({role: assistant, ...})")
+Rel(message_log, database, "INSERT ... ON CONFLICT DO NOTHING в messages", "PostgREST, HTTP")
+Rel(message_log, config, "SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY")
 
 Rel(telegram, webhook_fn, "POST /functions/v1/telegram-webhook", "HTTPS, JSON")
-Rel(webhook_fn, message_router, "route({chatId, text, firstName})")
+Rel(webhook_fn, message_router, "route({chatId, messageId, sentAt, text, firstName, lastName, username})")
 Rel(webhook_fn, config, "WEBHOOK_SECRET")
 Rel(telegram_client, config, "TELEGRAM_TOKEN")
 Rel(telegram_client, telegram, "sendMessage", "HTTPS, JSON")

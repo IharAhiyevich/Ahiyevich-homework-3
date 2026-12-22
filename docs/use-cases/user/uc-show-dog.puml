@@ -1,5 +1,5 @@
 @startuml
-title Сценарий - Фото собаки (/dog [порода]), спецификации docs/specs/04-dog.md и 06-dog-breed.md
+title Сценарий - Фото собаки (/dog [порода]), спецификации docs/specs/04-dog.md и 08-dog-breed.md
 
 actor "Пользователь" as user
 participant "Бот" as bot

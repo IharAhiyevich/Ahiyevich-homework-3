@@ -1,6 +1,7 @@
 @startuml
 ' C4, уровень 2: контейнеры. Каждая Edge-функция Supabase - отдельный контейнер (своя точка входа и свой URL).
-' Функции telegram-webhook и set-webhook собираются из общего кода supabase/src (слои presentation → application → adapters).
+' Админка - отдельный репозиторий: https://github.com/IharAhiyevich/admin_front, контракт API - docs/api/admin-api.md.
+' Все функции, кроме health, собираются из общего кода supabase/src (слои presentation → application → adapters).
 ' Окружения (локальный стек в Docker и облачный проект Supabase) - на deployment-диаграммах.
 !pragma layout smetana
 !include <C4/C4_Container>
@@ -8,6 +9,7 @@
 title home_bot - контейнеры (C4, уровень 2)
 
 Person(user, "Пользователь Telegram", "Пишет боту команды")
+Person(owner, "Владелец бота", "Смотрит переписку в админке")
 Person(developer, "Разработчик / проверяющий", "Регистрирует webhook, проверяет, что бот работает")
 
 System_Ext(telegram, "Telegram Bot API", "api.telegram.org: setWebhook, sendMessage, sendPhoto; присылает update на webhook")
@@ -17,11 +19,15 @@ System_Ext(jokeApi, "JokeAPI", "v2.jokeapi.dev: шутки, без автори�
 System_Ext(dogApi, "Dog CEO API", "dog.ceo/api: фото собак, без авторизации")
 System_Ext(factApi, "Useless Facts API", "uselessfacts.jsph.pl: факты, без авторизации")
 
-System_Boundary(home_bot, "home_bot - Supabase Edge Functions") {
-    Container(telegram_webhook, "telegram-webhook", "Edge-функция, Deno, TypeScript", "POST /functions/v1/telegram-webhook: проверяет секрет вебхука (иначе 401), разбирает команду, ходит во внешние API, отвечает через Telegram; всегда 200")
+System_Boundary(home_bot, "home_bot") {
+    Container(admin, "Админка", "React, Vite, TypeScript; Render Static Site", "Список диалогов и сообщения страницами по 5; репозиторий admin_front")
+    Container(telegram_webhook, "telegram-webhook", "Edge-функция, Deno, TypeScript", "POST /functions/v1/telegram-webhook: проверяет секрет вебхука (иначе 401), разбирает команду, ходит во внешние API, сохраняет сообщение и ответ в журнал, отвечает через Telegram; всегда 200")
     Container(set_webhook, "set-webhook", "Edge-функция, Deno, TypeScript", "GET|POST /functions/v1/set-webhook: регистрирует <PUBLIC_URL>/functions/v1/telegram-webhook вместе с WEBHOOK_SECRET; повторный вызов безопасен")
     Container(health, "health", "Edge-функция, Deno, TypeScript", "GET /functions/v1/health → 200 {status: ok}; без секретов и внешних вызовов")
-    ContainerDb(secrets, "Секреты функций", "Supabase Secrets / .env локально", "TELEGRAM_TOKEN, WEBHOOK_SECRET, PUBLIC_URL")
+    Container(get_dialogs, "get-dialogs", "Edge-функция, Deno, TypeScript", "GET /functions/v1/get-dialogs: диалоги, свежие сверху; CORS")
+    Container(get_messages, "get-messages", "Edge-функция, Deno, TypeScript", "GET /functions/v1/get-messages?chatId=&page=: страница из 5 сообщений и общее количество; CORS")
+    ContainerDb(database, "База данных", "Supabase Postgres (доступ через PostgREST)", "Таблица messages - журнал переписки, представление dialogs - последнее сообщение каждого диалога")
+    ContainerDb(secrets, "Секреты функций", "Supabase Secrets / .env локально", "TELEGRAM_TOKEN, WEBHOOK_SECRET, PUBLIC_URL; SUPABASE_URL и SUPABASE_SERVICE_ROLE_KEY передаёт сама платформа")
 }
 
 Rel(user, telegram, "Отправляет команду / читает ответ")
@@ -30,7 +36,15 @@ Rel(telegram_webhook, telegram, "sendMessage, sendPhoto", "HTTPS, JSON")
 Rel(developer, set_webhook, "Вызывает после деплоя / смены адреса", "HTTPS")
 Rel(developer, health, "GET", "HTTPS")
 Rel(set_webhook, telegram, "setWebhook(url, secret_token)", "HTTPS, JSON")
-Rel(telegram_webhook, secrets, "TELEGRAM_TOKEN, WEBHOOK_SECRET", "Deno.env")
+Rel(owner, admin, "Открывает в браузере", "HTTPS")
+Rel(admin, get_dialogs, "GET", "HTTPS, JSON, CORS")
+Rel(admin, get_messages, "GET", "HTTPS, JSON, CORS")
+Rel(telegram_webhook, database, "Сохраняет сообщения и ответы (messages)", "supabase-js")
+Rel(get_dialogs, database, "Читает dialogs", "supabase-js")
+Rel(get_messages, database, "Читает страницу messages и количество", "supabase-js")
+Rel(telegram_webhook, secrets, "TELEGRAM_TOKEN, WEBHOOK_SECRET, SUPABASE_*", "Deno.env")
+Rel(get_dialogs, secrets, "SUPABASE_*", "Deno.env")
+Rel(get_messages, secrets, "SUPABASE_*", "Deno.env")
 Rel(set_webhook, secrets, "TELEGRAM_TOKEN, WEBHOOK_SECRET, PUBLIC_URL", "Deno.env")
 
 Rel(telegram_webhook, frankfurter, "GET /v2/rate/{из}/{в}", "HTTPS, JSON")

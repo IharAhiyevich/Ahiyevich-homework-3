@@ -9,12 +9,20 @@
       "command": "deno run --allow-run --allow-read --allow-write --allow-env --allow-net scripts/dev.ts stop"
     },
     "dev:stack:start": {
-      "description": "Starts only the containers the bot needs: Postgres (always on) and the API gateway; the Edge Runtime is started by dev:functions, the rest of the stack is excluded",
-      "command": "supabase start -x gotrue,realtime,storage-api,imgproxy,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor"
+      "description": "Starts only the containers the project needs: Postgres (always on), PostgREST (supabase-js works through it) and the API gateway; the Edge Runtime is started by dev:functions, the rest of the stack is excluded. Then applies new migrations to the local database",
+      "command": "supabase start -x gotrue,realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor && supabase migration up --local"
     },
     "dev:stack:stop": {
       "description": "Stops the local Supabase stack",
       "command": "supabase stop"
+    },
+    "dev:reset": {
+      "description": "Recreates the local database from supabase/migrations (local data is lost); the stack must be running",
+      "command": "supabase db reset --local"
+    },
+    "dev:types": {
+      "description": "Regenerates supabase/functions/database.types.ts from the local database; run after every new migration",
+      "command": "supabase gen types typescript --local > supabase/functions/database.types.ts && deno fmt supabase/functions/database.types.ts"
     },
     "dev:tunnel": {
       "description": "Starts a Cloudflare quick tunnel to the local API gateway (127.0.0.1:54321) in the background and writes its address to PUBLIC_URL in .env.local; reuses a running tunnel",
@@ -32,11 +40,16 @@
       "description": "Type-checks the functions and checks the dependency rule between the layers (AGENTS.md)",
       "command": "deno check supabase/functions/*/index.ts && deno run --allow-read scripts/check-layers.ts"
     },
+    "db:push": {
+      "description": "Applies new migrations to the linked cloud database",
+      "command": "supabase db push"
+    },
     "deploy": {
       "description": "Deploys all functions to the linked Supabase project (supabase link --project-ref <id> first); verify_jwt comes from supabase/config.toml",
       "command": "supabase functions deploy"
     }
   },
+  "lock": false,
   "fmt": {
     "indentWidth": 4,
     "lineWidth": 120

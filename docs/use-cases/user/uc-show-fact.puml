@@ -1,5 +1,5 @@
 @startuml
-title Сценарий - Случайный факт (/fact), спецификация docs/specs/05-fact.md
+title Сценарий - Случайный факт (/fact), спецификация docs/specs/07-fact.md
 
 actor "Пользователь" as user
 participant "Бот" as bot

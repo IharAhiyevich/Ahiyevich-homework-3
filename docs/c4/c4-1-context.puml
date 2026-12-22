@@ -8,7 +8,9 @@ title home_bot - системный контекст (C4, уровень 1)
 
 Person(user, "Пользователь Telegram", "Пишет боту команды: /start, /convert, /weather, /joke, /dog, /fact")
 
-System(bot, "home_bot", "Telegram-бот на Supabase Edge Functions: конвертация валют, погода, шутки, фото собак, факты; на остальное - список команд")
+Person(owner, "Владелец бота", "Смотрит в админке, кто и о чём пишет боту и что бот отвечает")
+
+System(bot, "home_bot", "Telegram-бот на Supabase (конвертация валют, погода, шутки, фото собак, факты; на остальное - список команд), журнал переписки и админка с историей диалогов")
 
 System_Ext(telegram, "Telegram", "Мессенджер и Telegram Bot API: доставляет сообщения боту, отправляет его ответы и фото")
 System_Ext(frankfurter, "Frankfurter", "Бесплатный сервис курсов валют")
@@ -18,6 +20,7 @@ System_Ext(dogApi, "Dog CEO", "Бесплатный сервис случайн�
 System_Ext(factApi, "Useless Facts", "Бесплатный сервис случайных фактов")
 
 Rel(user, telegram, "Отправляет команду / читает ответ, смотрит фото")
+Rel(owner, bot, "Смотрит диалоги и сообщения", "Браузер, HTTPS")
 Rel(telegram, bot, "Пересылает входящее сообщение", "Webhook")
 Rel(bot, telegram, "Регистрирует webhook, отправляет текст и фото", "HTTPS")
 

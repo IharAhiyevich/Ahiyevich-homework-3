@@ -1,10 +1,11 @@
 @startuml
 ' Deployment, production: облачный проект Supabase, функции задеплоены командой `deno task deploy`
-' (supabase functions deploy; verify_jwt = false берётся из supabase/config.toml).
+' (supabase functions deploy; verify_jwt = false берётся из supabase/config.toml), миграции - `deno task db:push`.
+' Админка - Render Static Site из репозитория https://github.com/IharAhiyevich/admin_front.
 !pragma layout smetana
 !include <C4/C4_Deployment>
 
-title home_bot - развёртывание: production (Supabase)
+title home_bot - развёртывание: production (Supabase и Render)
 
 System_Ext(telegram, "Telegram Bot API", "api.telegram.org; основной бот")
 System_Ext(frankfurter, "Frankfurter API", "api.frankfurter.dev")
@@ -14,17 +15,39 @@ System_Ext(dogApi, "Dog CEO API", "dog.ceo/api")
 System_Ext(factApi, "Useless Facts API", "uselessfacts.jsph.pl")
 Person_Ext(developer, "Разработчик / проверяющий", "")
 
+Person(owner, "Владелец бота", "")
+
+Deployment_Node(browser, "Браузер владельца", "Код админки выполняется здесь") {
+    Container(admin, "Админка", "React", "Список диалогов и сообщения; адрес API вшит при сборке из VITE_API_URL")
+}
+
+Deployment_Node(render, "Render", "Static Site, ветка week4 репозитория admin_front") {
+    Deployment_Node(dist, "Папка dist", "npm run build; раздаётся по HTTPS")
+}
+
 Deployment_Node(supabase, "Supabase Cloud", "Проект <project-id>, регион eu-west-1") {
     Deployment_Node(gateway, "API Gateway", "HTTPS, https://<project-id>.supabase.co/functions/v1/<функция>; verify_jwt = false - без JWT") {
         Deployment_Node(edge_runtime, "Edge Runtime", "Deno; каждая функция - отдельный бандл со своей копией supabase/src") {
             Container(telegram_webhook, "telegram-webhook", "Edge-функция", "Принимает update от Telegram, проверяет секрет, отвечает пользователю")
             Container(set_webhook, "set-webhook", "Edge-функция", "Регистрирует webhook на PUBLIC_URL")
+            Container(get_dialogs, "get-dialogs", "Edge-функция", "API админки: список диалогов")
+            Container(get_messages, "get-messages", "Edge-функция", "API админки: страница сообщений")
             Container(health, "health", "Edge-функция", "200 {status: ok}")
         }
     }
-    Deployment_Node(secrets, "Edge Function Secrets", "supabase secrets set; в репозитории их нет", "TELEGRAM_TOKEN, WEBHOOK_SECRET (основной бот), PUBLIC_URL = https://<project-id>.supabase.co")
+    Deployment_Node(postgres, "Postgres проекта", "Схема - supabase/migrations, supabase db push; доступ через PostgREST с service_role") {
+        ContainerDb(database, "База данных", "Postgres", "Таблица messages, представление dialogs")
+    }
+    Deployment_Node(secrets, "Edge Function Secrets", "supabase secrets set; в репозитории их нет", "TELEGRAM_TOKEN, WEBHOOK_SECRET (основной бот), PUBLIC_URL = https://<project-id>.supabase.co; SUPABASE_URL и SUPABASE_SERVICE_ROLE_KEY платформа задаёт сама")
 }
 
+Rel(owner, admin, "Смотрит переписку")
+Rel(dist, admin, "HTML, JS, CSS", "HTTPS")
+Rel(admin, get_dialogs, "GET /functions/v1/get-dialogs", "HTTPS, JSON, CORS")
+Rel(admin, get_messages, "GET /functions/v1/get-messages", "HTTPS, JSON, CORS")
+Rel(telegram_webhook, database, "Сохраняет сообщения", "supabase-js")
+Rel(get_dialogs, database, "Читает dialogs", "supabase-js")
+Rel(get_messages, database, "Читает messages", "supabase-js")
 Rel(telegram, telegram_webhook, "POST /functions/v1/telegram-webhook", "HTTPS, JSON")
 Rel(developer, set_webhook, "Один раз после деплоя", "HTTPS")
 Rel(developer, health, "GET /functions/v1/health", "HTTPS")

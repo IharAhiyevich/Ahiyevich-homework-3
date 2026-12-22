@@ -1,0 +1,55 @@
+@startuml
+title Сценарий - История переписки в админке, спецификация docs/specs/06-admin-chat-history.md
+
+actor "Владелец бота" as owner
+participant "Админка" as admin
+participant "Бэкенд" as backend
+
+== Успех: все диалоги ==
+
+owner -> admin : Открывает админку
+activate admin
+admin --> owner : "Загрузка…"
+admin -> backend : список диалогов
+admin -> backend : сообщения всех диалогов, страница 1
+backend --> admin : диалоги, свежие сверху
+backend --> admin : 5 последних сообщений, всего страниц
+admin --> owner : Слева "Все диалоги" (выбран) и диалоги,\nсправа сообщения от старых к новым,\n"Страница 1 из N"
+deactivate admin
+
+== Успех: один диалог ==
+
+owner -> admin : Выбирает диалог
+activate admin
+admin -> backend : сообщения диалога, страница 1
+backend --> admin : сообщения, всего страниц
+admin --> owner : Только этот диалог, первая страница
+deactivate admin
+
+== Листание ==
+
+owner -> admin : "← Старее"
+activate admin
+admin -> backend : следующая страница
+backend --> admin : более старые сообщения
+admin --> owner : "Страница 2 из N"
+deactivate admin
+
+== Сообщений нет ==
+
+admin -> backend : сообщения
+backend --> admin : пусто
+admin --> owner : "Сообщений пока нет"
+
+== Отказ: бэкенд или база недоступны ==
+
+admin -> backend : запрос (при сбое повторяется один раз)
+backend --> admin : ошибка или нет ответа
+admin --> owner : "Не удалось загрузить данные, попробуйте позже"
+
+note over owner, backend
+    Новые сообщения появляются после обновления страницы.
+    Авторизации пока нет: админку видит любой, кто знает адрес.
+end note
+
+@enduml

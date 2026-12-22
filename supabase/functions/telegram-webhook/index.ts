@@ -24,8 +24,12 @@ Deno.serve(async (request) => {
         // Stickers and photos have no text and get the default reply
         await telegramMessageRouter.route({
             chatId: message.chat.id,
+            messageId: message.message_id,
+            sentAt: new Date(message.date * 1000), // Telegram gives seconds
             text: message.text,
             firstName: message.from?.first_name,
+            lastName: message.from?.last_name,
+            username: message.from?.username,
         });
     } catch (error) {
         console.error("Telegram update handling failed:", error);

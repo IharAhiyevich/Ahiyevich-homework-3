@@ -1,5 +1,5 @@
-import {telegramApiClient} from "../adapters/telegram-api-client.ts";
 import {frankfurterApiClient} from "../adapters/frankfurter-api-client.ts";
+import {replySender} from "./reply-sender.ts";
 // Temporary exception application → presentation: the use case takes its reply text from its presenter (AGENTS.md)
 import {type ConvertCurrencyResult, convertCurrencyPresenter} from "../presentation/convert-currency-presenter.ts";
 
@@ -11,7 +11,7 @@ type ConvertInput = {amount?: number; from?: string; to?: string};
 export const convertCurrencyUseCase = {
     async execute({chatId, ...input}: {chatId: number} & ConvertInput): Promise<void> {
         const result = await this.convert(input);
-        await telegramApiClient.sendMessage(chatId, convertCurrencyPresenter.present(result));
+        await replySender.sendText(chatId, convertCurrencyPresenter.present(result));
     },
 
     async convert({amount, from, to}: ConvertInput): Promise<ConvertCurrencyResult> {
