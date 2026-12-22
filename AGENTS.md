@@ -2,7 +2,7 @@
 
 Бот отвечает на `/start`, `/convert`, `/weather`, `/joke`, `/dog`, `/fact`, на всё остальное показывает список команд.
 Платформа — Supabase Edge Functions (Deno, TypeScript). Общий код лежит в `supabase/src`, функции —
-в `supabase/functions`. Требования: `docs/specs/` (`02-weather.md`, `03-joke.md`, `04-dog.md`, `05-fact.md` — задание
+в `supabase/functions`. Требования: `docs/specs/` (`01-currency-exchange.md`, `02-weather.md`, `03-joke.md`, `04-dog.md`, `05-fact.md` — задание
 со звёздочкой, `06-dog-breed.md` — своя доработка `/dog`); сценарии: `docs/use-cases/user/`;
 архитектура: `docs/c4/`; ручная проверка: таблица в `README.md`.
 

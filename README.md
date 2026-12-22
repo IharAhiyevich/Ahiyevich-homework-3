@@ -16,7 +16,8 @@ Telegram-бот на Supabase Edge Functions (Deno, TypeScript). Команды:
 ## Документация
 
 - Правила архитектуры, слои, решения дизайн-ревью, платформа: [AGENTS.md](AGENTS.md).
-- Спецификации: [docs/specs/02-weather.md](docs/specs/02-weather.md) (погода, источник — Open-Meteo),
+- Спецификации: [docs/specs/01-currency-exchange.md](docs/specs/01-currency-exchange.md) (`/start`, `/convert`,
+  ответ по умолчанию), [docs/specs/02-weather.md](docs/specs/02-weather.md) (погода, источник — Open-Meteo),
   [docs/specs/03-joke.md](docs/specs/03-joke.md), [docs/specs/04-dog.md](docs/specs/04-dog.md),
   [docs/specs/05-fact.md](docs/specs/05-fact.md) (задание со звёздочкой),
   [docs/specs/06-dog-breed.md](docs/specs/06-dog-breed.md) (своя доработка: `/dog <порода>` и подпись).
