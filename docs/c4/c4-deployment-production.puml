@@ -35,7 +35,7 @@ Deployment_Node(supabase, "Supabase Cloud", "Проект <project-id>, реги
             Container(health, "health", "Edge-функция", "200 {status: ok}")
         }
     }
-    Deployment_Node(postgres, "Postgres проекта", "Схема - supabase/migrations, supabase db push; доступ через PostgREST с service_role") {
+    Deployment_Node(postgres, "Postgres проекта", "Схема - supabase/migrations, supabase db push --remote; доступ через Data API (PostgREST) с service_role") {
         ContainerDb(database, "База данных", "Postgres", "Таблица messages, представление dialogs")
     }
     Deployment_Node(secrets, "Edge Function Secrets", "supabase secrets set; в репозитории их нет", "TELEGRAM_TOKEN, WEBHOOK_SECRET (основной бот), PUBLIC_URL = https://<project-id>.supabase.co; SUPABASE_URL и SUPABASE_SERVICE_ROLE_KEY платформа задаёт сама")

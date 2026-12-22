@@ -42,7 +42,7 @@
     },
     "db:push": {
       "description": "Applies new migrations to the linked cloud database",
-      "command": "supabase db push"
+      "command": "supabase db push --remote"
     },
     "deploy": {
       "description": "Deploys all functions to the linked Supabase project (supabase link --project-ref <id> first); verify_jwt comes from supabase/config.toml",

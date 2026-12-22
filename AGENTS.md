@@ -247,7 +247,7 @@
   2. перегенерировать типы: `deno task dev:types`;
   3. `deno task check`;
   4. обновить `docs/er-diagram.puml`;
-  5. применить в облаке: `deno task db:push`, и только потом `deno task deploy`, если код зависит от новой схемы.
+  5. применить в облаке: `deno task db:push` (`supabase db push --remote`; без флага CLI 3 работает с локальной базой), и только потом `deno task deploy`, если код зависит от новой схемы.
 
 ## Конфигурация и секреты
 - `Deno.env` читает только `supabase/src/config.ts`; остальной код импортирует `config` (`application` и
@@ -273,7 +273,7 @@
   изменился (последний зарегистрированный хранится в `supabase/.temp/dev/webhook-url`). Ctrl+C останавливает
   функции, `deno task dev:stop` — туннель и стек.
 - **Production** (`docs/c4/c4-deployment-production.puml`): облачный проект Supabase. `supabase link`,
-  `supabase secrets set ...`, `deno task db:push`, `deno task deploy`, затем один вызов `set-webhook`. Админка — Render
+  `supabase secrets set ...`, включённый Data API со схемой `public` (без него `supabase-js` не видит базу), `deno task db:push`, `deno task deploy`, затем один вызов `set-webhook`. Админка — Render
   Static Site из репозитория `admin_front`. Проверка —
   `https://<project-id>.supabase.co/functions/v1/health`.
 

@@ -102,6 +102,12 @@ deno task deploy
 curl https://<project-id>.supabase.co/functions/v1/set-webhook
 ```
 
+В проекте должен быть включён **Data API** со схемой `public` (Dashboard → Data API): через него `supabase-js` работает
+с базой. Иначе бот отвечает, но ничего не сохраняет, а API админки возвращает `503` (в логах — `PGRST002`).
+Таблицы при этом закрыты: права есть только у `service_role`.
+
+`deno task db:push` — это `supabase db push --remote`: без флага CLI 3 применяет миграции к локальной базе.
+
 `verify_jwt = false` для всех функций записан в `supabase/config.toml`, флаг в команде не нужен.
 После смены секретов функции нужно задеплоить заново. Логи: Dashboard → Edge Functions → Logs.
 
